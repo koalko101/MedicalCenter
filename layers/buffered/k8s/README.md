@@ -1,60 +1,56 @@
-# Kubernetes deployments
+# Full minikube stack
 
-Kustomize is split into a shared `base` and two overlays:
+Each layer has a Kustomize base and overlays:
 
-- `overlays/minikube` creates local development Secrets and exposes the gateway
-  on NodePort `30080` and Keycloak on NodePort `30081`.
-- `overlays/cluster` keeps services internal and expects `gateway-secrets` and
-  `keycloak-secrets` to be created by the target cluster's secret manager.
+- `layers/buffered/k8s`: gateway, Keycloak, their PostgreSQL databases, and Valkey.
+- `layers/medical/k8s`: trusted-app and its separate PostgreSQL database.
+- `layers/monitoring/k8s`: VictoriaMetrics, VictoriaLogs, Vector, kube-state-metrics, and Grafana.
 
-## Start the whole stack in minikube
+## Start the full stack
 
-Run these four commands from the repository root in Linux/zsh:
+From the repository root in Linux/zsh, run these four commands:
 
 ```zsh
 minikube start
 docker compose -f docker-compose.build.yaml build
-minikube image load buffered-gateway:latest && minikube image load med-center-keycloak:26.8.1-clinic
-zsh layers/buffered/k8s/overlays/minikube/deploy.zsh
+minikube image load buffered-gateway:latest && minikube image load med-center-keycloak:26.8.1-clinic && minikube image load med-center-trusted-app:latest
+zsh layers/buffered/k8s/overlays/minikube/deploy.zsh && zsh layers/medical/k8s/overlays/minikube/deploy.zsh && kubectl apply -k layers/monitoring/k8s/overlays/minikube
 ```
 
-The minikube overlay starts gateway PostgreSQL, Keycloak PostgreSQL, Valkey,
-Keycloak, and gateway. Its development credentials are defined in the overlay;
-replace them before using this setup outside a local development cluster.
+The buffered and medical overlays derive the minikube node IP and set the
+matching Keycloak issuer before applying manifests. NodePorts expose only
+Keycloak (`30081`) and the gateway (`30080`). The trusted-app, PostgreSQL,
+Valkey, VictoriaMetrics, VictoriaLogs, and Grafana Services are internal
+ClusterIP Services. For minikube on Linux, open the applications at
+`http://$(minikube ip):30080` and `http://$(minikube ip):30081`.
 
-The deploy script sets the Keycloak issuer to the current minikube IP. Gateway
-is available at `http://$(minikube ip):30080`; Keycloak is at
-`http://$(minikube ip):30081`. The imported realm is `clinic`, and the custom
-login theme is included in the Keycloak image. Pods and startup status can be watched
-with:
+## Internal Grafana panel
+
+Monitoring components live in `layers/monitoring`. Grafana has no public
+Ingress, NodePort, or LoadBalancer. To view it from an authorized cluster
+operator workstation, run:
 
 ```zsh
-kubectl -n med-center get pods --watch
+kubectl port-forward -n monitoring svc/grafana 3000:3000
 ```
 
-The deployment uses Actuator liveness/readiness probes for gateway and Keycloak
-health probes on Keycloak's management port. Gateway console logs use Spring
-Boot ECS JSON. Set `APP_SECURITY_CSRF_ENABLED=true` on the gateway Deployment to
-enable CSRF; the local bearer-token API defaults to `false`.
+Then browse to `http://localhost:3000`. The minikube-only Grafana password is
+`grafana_dev_password`; change it before using the overlay outside local
+development. Its Kubernetes Service is internal and has no external route.
 
-Self-registration in Keycloak grants only `USER`. To enable the one registrar,
-assign the `REGISTRAR` realm role to its Keycloak account and change
-`gateway-secrets` key `registrar-subject` to that account's subject. The gateway
-only grants registrar authority to the configured subject.
+## Other overlays
 
-## Apply to an existing cluster
-
-Build and publish the app images to a registry reachable by the cluster, then
-set the image names/tags in `base/gateway.yaml` and `base/keycloak.yaml` (or add
-image transformations in the overlay). Create namespace `med-center` and the
-`gateway-secrets` Secret with `postgres-username` and `postgres-password` keys,
-plus the `keycloak-secrets` Secret with those database keys and
-`admin-username`/`admin-password`. Then apply:
+The `cluster` overlays omit development Secrets. Create the required Secrets via
+your cluster's secret manager, then apply the corresponding layer overlays:
 
 ```zsh
 kubectl apply -k layers/buffered/k8s/overlays/cluster
+kubectl apply -k layers/medical/k8s/overlays/cluster
+kubectl apply -k layers/monitoring/k8s/overlays/cluster
 ```
 
-Both overlays currently deploy the PostgreSQL and Valkey workloads from the
-base, each with a PVC for PostgreSQL data. The cluster overlay does not include
-development Secret values or NodePort exposure.
+The medical overlay expects Secret `medical-secrets` in namespace `med-center`
+with `postgres-username`, `postgres-password`, and `trusted-app-client-secret`.
+The trusted-app secret must match the `trusted-app` confidential client secret
+configured in Keycloak. The buffered overlay also expects `gateway-secrets` and
+`keycloak-secrets`; monitoring expects `grafana-secrets` with `admin-password`.

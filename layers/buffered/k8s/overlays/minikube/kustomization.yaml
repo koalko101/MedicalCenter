@@ -3,6 +3,8 @@ kind: Kustomization
 namespace: med-center
 resources:
   - ../../base
+  - gateway-public.yaml
+  - keycloak-public.yaml
 secretGenerator:
   - name: gateway-secrets
     literals:
@@ -22,15 +24,7 @@ patches:
     target:
       kind: Deployment
       name: gateway
-  - path: gateway-service-patch.yaml
-    target:
-      kind: Service
-      name: gateway
   - path: keycloak-patch.yaml
     target:
       kind: Deployment
-      name: keycloak
-  - path: keycloak-service-patch.yaml
-    target:
-      kind: Service
       name: keycloak

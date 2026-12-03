@@ -10,3 +10,9 @@ services:
     build:
       context: layers/buffered/apps/keycloak
       dockerfile: Dockerfile
+
+  trusted-app:
+    image: med-center-trusted-app:latest
+    build:
+      context: .
+      dockerfile: layers/medical/apps/trusted-app/Dockerfile

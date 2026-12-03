@@ -2,7 +2,7 @@
   "realm": "clinic",
   "enabled": true,
   "loginTheme": "clinic-vaadin",
-  "displayName": "Медицинский центр",
+  "displayName": "Medical Center",
   "registrationAllowed": true,
   "registrationEmailAsUsername": true,
   "loginWithEmailAllowed": true,
@@ -15,8 +15,10 @@
   "defaultRoles": ["USER"],
   "roles": {
     "realm": [
-      { "name": "USER", "description": "Самостоятельный пользователь клиники" },
-      { "name": "REGISTRAR", "description": "Регистратор; назначается администратором Keycloak" }
+      { "name": "USER", "description": "Self-registered patient/user" },
+      { "name": "REGISTRAR", "description": "Registrar role assigned by an administrator" },
+      { "name": "DOCTOR", "description": "Medical professional account" },
+      { "name": "MEDICAL_ADMIN", "description": "Administrator allowed to enroll doctors" }
     ]
   },
   "clients": [
@@ -30,12 +32,8 @@
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": false,
-      "redirectUris": [
-        "http://localhost:5173/*"
-      ],
-      "webOrigins": [
-        "http://localhost:5173"
-      ],
+      "redirectUris": ["http://localhost:5173/*"],
+      "webOrigins": ["http://localhost:5173"],
       "attributes": {
         "pkce.code.challenge.method": "S256"
       },
@@ -51,8 +49,37 @@
             "access.token.claim": "true",
             "introspection.token.claim": "true"
           }
+        },
+        {
+          "name": "trusted-app-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "trusted-app",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
         }
       ]
+    },
+    {
+      "clientId": "trusted-app",
+      "name": "Trusted Medical Application",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "trusted-app-local-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "authorizationServicesEnabled": false,
+      "attributes": {
+        "client_credentials.use_refresh_token": "false"
+      }
     }
   ]
 }

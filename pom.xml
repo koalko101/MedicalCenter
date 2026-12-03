@@ -10,6 +10,7 @@
 
     <modules>
         <module>layers/buffered/apps</module>
+        <module>layers/medical/apps</module>
         <module>layers/storage/apps</module>
     </modules>
 

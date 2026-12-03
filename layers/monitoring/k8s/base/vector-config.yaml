@@ -1,0 +1,26 @@
+data_dir: /var/lib/vector
+
+sources:
+  kubernetes_logs:
+    type: kubernetes_logs
+
+transforms:
+  med_center_labels:
+    type: remap
+    inputs: [kubernetes_logs]
+    source: |
+      .cluster = "med-center"
+
+sinks:
+  victoria_logs:
+    type: loki
+    inputs: [med_center_labels]
+    endpoint: http://victoria-logs:9428
+    path: /insert/loki/api/v1/push
+    encoding:
+      codec: json
+    labels:
+      cluster: "{{ cluster }}"
+      namespace: "{{ kubernetes.pod_namespace }}"
+      pod: "{{ kubernetes.pod_name }}"
+      container: "{{ kubernetes.container_name }}"

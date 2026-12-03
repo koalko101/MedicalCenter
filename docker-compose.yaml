@@ -68,6 +68,20 @@ services:
       timeout: 5s
       retries: 10
 
+  medical-postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: medical_data
+      POSTGRES_USER: medical
+      POSTGRES_PASSWORD: ${MEDICAL_DB_PASSWORD:-medical_dev_password}
+    volumes:
+      - medical-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U medical -d medical_data"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.1
     command: ["start-dev", "--import-realm"]
@@ -91,6 +105,36 @@ services:
       keycloak-db:
         condition: service_healthy
 
+  trusted-app:
+    build:
+      context: .
+      dockerfile: layers/medical/apps/trusted-app/Dockerfile
+    image: med-center-trusted-app:latest
+    restart: unless-stopped
+    environment:
+      MEDICAL_JDBC_URL: jdbc:postgresql://medical-postgres:5432/medical_data
+      MEDICAL_DB_USER: medical
+      MEDICAL_DB_PASSWORD: ${MEDICAL_DB_PASSWORD:-medical_dev_password}
+      KEYCLOAK_BASE_URL: http://keycloak:8080
+      KEYCLOAK_ISSUER_URI: http://localhost:8080/realms/clinic
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/clinic/protocol/openid-connect/certs
+      TRUSTED_APP_CLIENT_SECRET: ${TRUSTED_APP_CLIENT_SECRET:-trusted-app-local-secret}
+      APP_SECURITY_CSRF_ENABLED: ${APP_SECURITY_CSRF_ENABLED:-false}
+    ports:
+      - "127.0.0.1:8083:8080"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8081/actuator/health/readiness"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    depends_on:
+      medical-postgres:
+        condition: service_healthy
+      keycloak:
+        condition: service_started
+
 volumes:
   buffered-db-data:
   keycloak-db-data:
+  medical-db-data:

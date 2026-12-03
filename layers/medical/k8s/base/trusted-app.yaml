@@ -1,0 +1,93 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: trusted-app
+  labels:
+    app: trusted-app
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: trusted-app
+  template:
+    metadata:
+      labels:
+        app: trusted-app
+    spec:
+      containers:
+        - name: trusted-app
+          image: med-center-trusted-app:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+            - name: management
+              containerPort: 8081
+          env:
+            - name: MEDICAL_JDBC_URL
+              value: jdbc:postgresql://medical-postgres:5432/medical_data
+            - name: MEDICAL_DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: medical-secrets
+                  key: postgres-username
+            - name: MEDICAL_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: medical-secrets
+                  key: postgres-password
+            - name: KEYCLOAK_BASE_URL
+              value: http://keycloak:8080
+            - name: KEYCLOAK_ISSUER_URI
+              value: http://keycloak:8080/realms/clinic
+            - name: KEYCLOAK_JWK_SET_URI
+              value: http://keycloak:8080/realms/clinic/protocol/openid-connect/certs
+            - name: TRUSTED_APP_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: medical-secrets
+                  key: trusted-app-client-secret
+            - name: APP_SECURITY_CSRF_ENABLED
+              value: "false"
+          startupProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: management
+            periodSeconds: 5
+            failureThreshold: 36
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: management
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: management
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 768Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: trusted-app
+spec:
+  selector:
+    app: trusted-app
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+    - name: management
+      port: 8081
+      targetPort: management
+  type: ClusterIP

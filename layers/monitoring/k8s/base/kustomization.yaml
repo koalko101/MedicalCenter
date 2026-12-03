@@ -1,0 +1,22 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: monitoring
+resources:
+  - namespace.yaml
+  - victoriametrics.yaml
+  - victorialogs.yaml
+  - grafana.yaml
+  - vector.yaml
+  - kube-state-metrics.yaml
+configMapGenerator:
+  - name: vm-scrape-config
+    files:
+      - scrape.yaml
+  - name: vector-config
+    files:
+      - vector-config.yaml
+  - name: grafana-datasources
+    files:
+      - datasources.yaml
+generatorOptions:
+  disableNameSuffixHash: true

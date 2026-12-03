@@ -1,0 +1,60 @@
+spring:
+  application:
+    name: trusted-app
+  datasource:
+    url: ${MEDICAL_JDBC_URL:jdbc:postgresql://localhost:5433/medical_data}
+    username: ${MEDICAL_DB_USER:medical}
+    password: ${MEDICAL_DB_PASSWORD:medical_dev_password}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+    url: ${MEDICAL_JDBC_URL:jdbc:postgresql://localhost:5433/medical_data}
+    user: ${MEDICAL_DB_USER:medical}
+    password: ${MEDICAL_DB_PASSWORD:medical_dev_password}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8080/realms/clinic}
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8080/realms/clinic/protocol/openid-connect/certs}
+          audiences: trusted-app
+
+server:
+  port: ${SERVER_PORT:8080}
+
+app:
+  keycloak:
+    base-url: ${KEYCLOAK_BASE_URL:http://localhost:8080}
+    realm: ${KEYCLOAK_REALM:clinic}
+    client-id: ${KEYCLOAK_ADMIN_CLIENT_ID:trusted-app}
+    client-secret: ${TRUSTED_APP_CLIENT_SECRET:trusted-app-local-secret}
+  security:
+    csrf-enabled: ${APP_SECURITY_CSRF_ENABLED:false}
+
+management:
+  server:
+    address: 0.0.0.0
+    port: ${MANAGEMENT_SERVER_PORT:8081}
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
+
+logging:
+  level:
+    root: ${LOG_LEVEL:INFO}
+  structured:
+    format:
+      console: ecs

@@ -1,0 +1,76 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: medical-postgres-data
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: medical-postgres
+  labels:
+    app: medical-postgres
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: medical-postgres
+  template:
+    metadata:
+      labels:
+        app: medical-postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17-alpine
+          ports:
+            - name: postgres
+              containerPort: 5432
+          env:
+            - name: POSTGRES_DB
+              value: medical_data
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: medical-secrets
+                  key: postgres-username
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: medical-secrets
+                  key: postgres-password
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""]
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 10
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 768Mi
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: medical-postgres-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: medical-postgres
+spec:
+  selector:
+    app: medical-postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
