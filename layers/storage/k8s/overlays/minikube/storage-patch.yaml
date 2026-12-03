@@ -1,0 +1,13 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sensitive-data-repository
+spec:
+  template:
+    spec:
+      containers:
+        - name: storage-api
+          imagePullPolicy: Never
+          env:
+            - name: KEYCLOAK_ISSUER_URI
+              value: http://__MINIKUBE_IP__:30081/realms/clinic

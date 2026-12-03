@@ -1,0 +1,22 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: med-center
+resources:
+  - ../../base
+  - minio.yaml
+  - vault-dev.yaml
+secretGenerator:
+  - name: storage-secrets
+    literals:
+      - postgres-username=storage
+      - postgres-password=storage_dev_password
+      - vault-token=dev-storage-root-token
+      - s3-access-key=minioadmin
+      - s3-secret-key=minioadmin
+generatorOptions:
+  disableNameSuffixHash: true
+patches:
+  - path: storage-patch.yaml
+    target:
+      kind: Deployment
+      name: sensitive-data-repository

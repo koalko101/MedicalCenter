@@ -14,6 +14,12 @@ scrape_configs:
           - gateway.med-center.svc.cluster.local:8081
           - trusted-app.med-center.svc.cluster.local:8081
 
+  - job_name: storage-actuator
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets:
+          - sensitive-data-repository.med-center.svc.cluster.local:8081
+
   - job_name: keycloak
     metrics_path: /metrics
     static_configs:

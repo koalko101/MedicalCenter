@@ -82,6 +82,46 @@ services:
       timeout: 5s
       retries: 10
 
+  storage-postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: medical_storage
+      POSTGRES_USER: storage
+      POSTGRES_PASSWORD: ${STORAGE_DB_PASSWORD:-storage_dev_password}
+    volumes:
+      - storage-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U storage -d medical_storage"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  medical-files:
+    image: minio/minio:RELEASE.2025-02-07T23-21-09Z
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:-minioadmin}
+    volumes:
+      - medical-files-data:/data
+    ports:
+      - "127.0.0.1:9001:9001"
+
+  medical-vault:
+    image: hashicorp/vault:1.18
+    command: ["server", "-dev", "-dev-root-token-id=dev-storage-root-token", "-dev-listen-address=0.0.0.0:8200"]
+    cap_add:
+      - IPC_LOCK
+    environment:
+      VAULT_ADDR: http://127.0.0.1:8200
+    ports:
+      - "127.0.0.1:8200:8200"
+    healthcheck:
+      test: ["CMD-SHELL", "VAULT_ADDR=http://127.0.0.1:8200 vault status >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.1
     command: ["start-dev", "--import-realm"]
@@ -134,7 +174,47 @@ services:
       keycloak:
         condition: service_started
 
+  sensitive-data-repository:
+    build:
+      context: .
+      dockerfile: layers/storage/apps/sensitive-data-repository/Dockerfile
+    image: med-center-sensitive-data-repository:latest
+    restart: unless-stopped
+    environment:
+      STORAGE_JDBC_URL: jdbc:postgresql://storage-postgres:5432/medical_storage
+      STORAGE_DB_USER: storage
+      STORAGE_DB_PASSWORD: ${STORAGE_DB_PASSWORD:-storage_dev_password}
+      KEYCLOAK_ISSUER_URI: http://localhost:8080/realms/clinic
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/clinic/protocol/openid-connect/certs
+      VAULT_ADDR: http://medical-vault:8200
+      VAULT_TOKEN: dev-storage-root-token
+      VAULT_KV_MOUNT: secret
+      S3_ENDPOINT: http://medical-files:9000
+      S3_REGION: us-east-1
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-minioadmin}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-minioadmin}
+      S3_BUCKET: medical-files
+    ports:
+      - "127.0.0.1:8084:8080"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8081/actuator/health/readiness"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    depends_on:
+      storage-postgres:
+        condition: service_healthy
+      medical-files:
+        condition: service_started
+      medical-vault:
+        condition: service_healthy
+      keycloak:
+        condition: service_started
+
 volumes:
   buffered-db-data:
   keycloak-db-data:
   medical-db-data:
+  storage-db-data:
+  medical-files-data:

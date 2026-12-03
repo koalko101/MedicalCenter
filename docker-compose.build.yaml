@@ -16,3 +16,9 @@ services:
     build:
       context: .
       dockerfile: layers/medical/apps/trusted-app/Dockerfile
+
+  sensitive-data-repository:
+    image: med-center-sensitive-data-repository:latest
+    build:
+      context: .
+      dockerfile: layers/storage/apps/sensitive-data-repository/Dockerfile

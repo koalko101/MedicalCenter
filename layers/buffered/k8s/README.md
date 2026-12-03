@@ -4,6 +4,8 @@ Each layer has a Kustomize base and overlays:
 
 - `layers/buffered/k8s`: gateway, Keycloak, their PostgreSQL databases, and Valkey.
 - `layers/medical/k8s`: trusted-app and its separate PostgreSQL database.
+- `layers/storage/k8s`: encrypted record API, PostgreSQL, S3-compatible file
+  storage, and Vault-backed card keys.
 - `layers/monitoring/k8s`: VictoriaMetrics, VictoriaLogs, Vector, kube-state-metrics, and Grafana.
 
 ## Start the full stack
@@ -13,14 +15,14 @@ From the repository root in Linux/zsh, run these four commands:
 ```zsh
 minikube start
 docker compose -f docker-compose.build.yaml build
-minikube image load buffered-gateway:latest && minikube image load med-center-keycloak:26.8.1-clinic && minikube image load med-center-trusted-app:latest
-zsh layers/buffered/k8s/overlays/minikube/deploy.zsh && zsh layers/medical/k8s/overlays/minikube/deploy.zsh && kubectl apply -k layers/monitoring/k8s/overlays/minikube
+minikube image load buffered-gateway:latest && minikube image load med-center-keycloak:26.8.1-clinic && minikube image load med-center-trusted-app:latest && minikube image load med-center-sensitive-data-repository:latest
+zsh layers/buffered/k8s/overlays/minikube/deploy.zsh && zsh layers/medical/k8s/overlays/minikube/deploy.zsh && zsh layers/storage/k8s/overlays/minikube/deploy.zsh && kubectl apply -k layers/monitoring/k8s/overlays/minikube
 ```
 
-The buffered and medical overlays derive the minikube node IP and set the
+The buffered, medical, and storage overlays derive the minikube node IP and set the
 matching Keycloak issuer before applying manifests. NodePorts expose only
 Keycloak (`30081`) and the gateway (`30080`). The trusted-app, PostgreSQL,
-Valkey, VictoriaMetrics, VictoriaLogs, and Grafana Services are internal
+Valkey, Storage API, PostgreSQL, MinIO, Vault, VictoriaMetrics, VictoriaLogs, and Grafana Services are internal
 ClusterIP Services. For minikube on Linux, open the applications at
 `http://$(minikube ip):30080` and `http://$(minikube ip):30081`.
 
