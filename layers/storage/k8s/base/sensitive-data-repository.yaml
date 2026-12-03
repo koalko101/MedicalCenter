@@ -23,7 +23,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: storage-api
-          image: med-center-sensitive-data-repository:latest
+          image: med-center-sensitive-data-repository:1.0.0
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false
@@ -36,6 +36,8 @@ spec:
             - name: management
               containerPort: 8081
           env:
+            - name: STORAGE_R2DBC_URL
+              value: r2dbc:postgresql://storage-postgres:5432/medical_storage
             - name: STORAGE_JDBC_URL
               value: jdbc:postgresql://storage-postgres:5432/medical_storage
             - name: STORAGE_DB_USER

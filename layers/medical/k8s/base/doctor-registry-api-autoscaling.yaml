@@ -1,10 +1,10 @@
 apiVersion: keda.sh/v1alpha1
 kind: ScaledObject
 metadata:
-  name: trusted-app
+  name: doctor-registry-api
 spec:
   scaleTargetRef:
-    name: trusted-app
+    name: doctor-registry-api
   pollingInterval: 15
   cooldownPeriod: 300
   minReplicaCount: 1

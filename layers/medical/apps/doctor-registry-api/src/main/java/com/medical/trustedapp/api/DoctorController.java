@@ -1,11 +1,12 @@
 package com.medical.trustedapp.api;
 
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import reactor.core.publisher.Mono;
 
 import com.medical.trustedapp.doctor.DoctorService;
 
@@ -21,7 +22,8 @@ public class DoctorController {
     }
 
     @PostMapping
-    public ResponseEntity<DoctorCreatedResponse> create(@Valid @RequestBody CreateDoctorRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(doctors.create(request));
+    @ResponseStatus(HttpStatus.CREATED)
+    public Mono<DoctorCreatedResponse> create(@Valid @RequestBody CreateDoctorRequest request) {
+        return doctors.create(request);
     }
 }

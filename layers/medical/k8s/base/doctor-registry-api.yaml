@@ -1,18 +1,18 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: trusted-app
+  name: doctor-registry-api
   labels:
-    app: trusted-app
+    app: doctor-registry-api
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: trusted-app
+      app: doctor-registry-api
   template:
     metadata:
       labels:
-        app: trusted-app
+        app: doctor-registry-api
     spec:
       automountServiceAccountToken: false
       securityContext:
@@ -22,8 +22,8 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       containers:
-        - name: trusted-app
-          image: med-center-trusted-app:latest
+        - name: doctor-registry-api
+          image: med-center-doctor-registry-api:1.0.0
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false
@@ -36,6 +36,8 @@ spec:
             - name: management
               containerPort: 8081
           env:
+            - name: MEDICAL_R2DBC_URL
+              value: r2dbc:postgresql://medical-postgres:5432/medical_data
             - name: MEDICAL_JDBC_URL
               value: jdbc:postgresql://medical-postgres:5432/medical_data
             - name: MEDICAL_DB_USER
@@ -54,11 +56,12 @@ spec:
               value: http://keycloak:8080/realms/clinic
             - name: KEYCLOAK_JWK_SET_URI
               value: http://keycloak:8080/realms/clinic/protocol/openid-connect/certs
-            - name: TRUSTED_APP_CLIENT_SECRET
+            - name: DOCTOR_REGISTRY_CLIENT_SECRET
               valueFrom:
                 secretKeyRef:
-                  name: medical-secrets
-                  key: trusted-app-client-secret
+                  name: doctor-registry-secrets
+                  key: client-secret
+                  optional: true
             - name: APP_SECURITY_CSRF_ENABLED
               value: "false"
           startupProbe:
@@ -98,10 +101,10 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: trusted-app
+  name: doctor-registry-api
 spec:
   selector:
-    app: trusted-app
+    app: doctor-registry-api
   ports:
     - name: http
       port: 8080

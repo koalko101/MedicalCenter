@@ -1,53 +1,64 @@
 # Medical layer
 
-`apps/trusted-app` is an internal API for enrolling doctors. It exposes no
-public Kubernetes endpoint. `POST /api/v1/doctors` requires a Keycloak token
-containing the `MEDICAL_ADMIN` realm role and the `trusted-app` audience. The
-service uses one confidential Keycloak client (`trusted-app`) with the
-client-credentials grant to create the account, assign the `DOCTOR` role, and
-link its Keycloak subject to a doctor profile in the medical PostgreSQL database.
+## Doctor Registry API
 
-The Keycloak service account needs the `realm-management` client role
-`manage-users`. Assign that role to the `trusted-app` service account in the
-Keycloak Admin Console. Give the administrator who will enroll doctors the
-`MEDICAL_ADMIN` realm role. Self-registration remains assigned only `USER`.
-The temporary password submitted during enrollment is marked temporary in
-Keycloak and is never stored in the medical database or included in the response.
+`apps/doctor-registry-api` is an internal server application. The only route is
+`POST /api/v1/doctors`; the caller needs a Keycloak token with role
+`MEDICAL_ADMIN` and audience `doctor-registry-api`. The API creates a Keycloak
+account with the `DOCTOR` role, then persists its profile. On a database unique
+constraint conflict, it removes the newly-created Keycloak user as compensation.
+Temporary passwords are marked temporary in Keycloak and are not stored in the
+medical database or returned in the API response.
 
-After starting the stack, obtain an administrator access token from the
-`clinic-frontend` client using the normal authorization-code login. Its access
-token must have the `MEDICAL_ADMIN` role and `trusted-app` audience. The only
-service credential held by trusted-app is its `trusted-app` client-credentials
-account; no user or registrar can call the doctor-enrollment operation.
+The API uses Spring WebFlux, parameterized SQL with R2DBC `DatabaseClient`, and
+WebClient for non-blocking Keycloak Admin API calls. Concurrent requests share
+an in-flight client-credentials token refresh. Flyway uses a separate JDBC
+connection only for the schema migration. No doctor profile CRUD
+or public Kubernetes route is exposed. To allow doctor enrollment, configure a
+confidential Keycloak client named `doctor-registry-api`, grant its service
+account only the `realm-management/manage-users` client role, and provision its
+generated client secret into the cluster secret manager as
+`doctor-registry-secrets/client-secret`. An empty or missing secret keeps the
+enrollment integration unusable by default.
 
-The API currently supports doctor enrollment only:
+## Trusted Doctor Desktop
 
-```zsh
-curl -i http://localhost:8080/api/v1/doctors \
-  -H "Authorization: Bearer $ACCESS_TOKEN" \
-  -H 'Content-Type: application/json' \
-  --data '{
-    "username":"doctor.ivanov",
-    "email":"doctor.ivanov@example.test",
-    "firstName":"Ivan",
-    "lastName":"Ivanov",
-    "middleName":"Petrovich",
-    "phone":"+375291234567",
-    "specialization":"Cardiology",
-    "licenseNumber":"BY-MD-0001",
-    "temporaryPassword":"ChangeThisPassword123!"
-  }'
-```
+`apps/trusted-app` is a local JavaFX application for Windows, Linux and macOS.
+It uses OIDC Authorization Code + PKCE, a loopback callback, and keeps its access
+token in memory only. It shows assigned cards, an editable DTO JSON view,
+version-to-version field diffs, the audit timeline, and file upload/download,
+history, restore and delete operations. EHR writes send the current `If-Match`
+ETag; a stale version gets HTTP 409 and must be reloaded. Restoring a record or
+file appends a version and audit event.
 
-For Docker Compose, use port `8083`; for minikube, reach the internal API through
-an operator-controlled port-forward:
+The desktop application never receives a Vault token or a card private key.
+Storage retrieves per-card keys from Vault only after checking the doctor's
+Keycloak subject against the card assignment. The desktop necessarily displays
+decrypted content during a doctor session; protect the workstation with OS disk
+encryption, screen lock and restricted local accounts.
+
+Run the app from the repository root with JDK 21 and Maven:
 
 ```zsh
-kubectl port-forward -n med-center svc/trusted-app 8080:8080
+export MED_CENTER_API_URL='http://localhost:8084'
+export MED_CENTER_OIDC_ISSUER='http://localhost:8080/realms/clinic'
+export MED_CENTER_OIDC_CLIENT_ID='doctor-desktop'
+mvn -pl layers/medical/apps/trusted-app -am javafx:run
 ```
 
-The trusted-app Kubernetes Service is `ClusterIP` only. An authorized cluster
-operator may reach it with `kubectl port-forward -n med-center svc/trusted-app
-8080:8080`; only callers with the Keycloak `MEDICAL_ADMIN` role and the expected
-token audience can enroll doctors. The admin role is granted by a Keycloak
-administrator; it is not available through public self-registration.
+The `doctor-desktop` Keycloak client is public, uses PKCE S256, has a fixed
+loopback redirect `http://127.0.0.1:18473/callback`, and receives the
+`doctor-registry-api` and `storage-api` audiences. For production, set the API
+URL and issuer to the TLS Gateway hosts. Build a platform-specific runtime on
+each target OS with `mvn -pl layers/medical/apps/trusted-app -am javafx:jlink`.
+
+## Health and scaling
+
+The API exposes `/actuator/health/liveness` and
+`/actuator/health/readiness` on management port `8081`. The Deployment uses
+those exact paths for startup, liveness and readiness probes. KEDA scales the
+stateless API between one and four replicas based on CPU; PostgreSQL and
+Keycloak are not horizontally scaled by this `ScaledObject`.
+
+For deployment, Minikube, Gateway API, certificate and production-secret setup,
+see the root [deployment guide](../../README.md).

@@ -27,7 +27,7 @@ spec:
               type: RuntimeDefault
           containers:
             - name: backup
-              image: med-center-backup-agent:latest
+              image: med-center-backup-agent:1.0.0
               imagePullPolicy: IfNotPresent
               env:
                 - name: AGE_RECIPIENT

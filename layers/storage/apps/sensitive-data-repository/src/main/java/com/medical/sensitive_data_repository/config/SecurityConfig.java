@@ -11,39 +11,35 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.convert.converter.Converter;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
-import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
-import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.config.web.server.ServerHttpSecurity;
+import org.springframework.security.web.server.SecurityWebFilterChain;
+
+import reactor.core.publisher.Mono;
 
 @Configuration
 public class SecurityConfig {
     @Bean
-    SecurityFilterChain storageSecurity(HttpSecurity http,
-            Converter<Jwt, AbstractAuthenticationToken> roleConverter,
-            @Value("${app.security.csrf-enabled:false}") boolean csrfEnabled) throws Exception {
-        if (csrfEnabled) {
-            http.csrf(csrf -> csrf.ignoringRequestMatchers("/api/**"));
-        } else {
-            http.csrf(csrf -> csrf.disable());
-        }
+    SecurityWebFilterChain storageSecurity(ServerHttpSecurity http,
+            Converter<Jwt, Mono<AbstractAuthenticationToken>> roleConverter,
+            @Value("${app.security.csrf-enabled:false}") boolean csrfEnabled) {
+        if (!csrfEnabled) http.csrf(ServerHttpSecurity.CsrfSpec::disable);
 
-        return http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/actuator/health/**", "/actuator/prometheus").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/v1/admin/cards").hasRole("MEDICAL_ADMIN")
-                        .requestMatchers("/api/v1/cards/**").hasRole("DOCTOR")
-                        .anyRequest().denyAll())
+        return http.authorizeExchange(auth -> auth
+                        .pathMatchers("/actuator/health/**", "/actuator/prometheus").permitAll()
+                        .pathMatchers(HttpMethod.POST, "/api/v1/admin/cards").hasRole("MEDICAL_ADMIN")
+                        .pathMatchers("/api/v1/cards/**").hasRole("DOCTOR")
+                        .anyExchange().denyAll())
                 .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(roleConverter)))
                 .build();
     }
 
     @Bean
-    Converter<Jwt, AbstractAuthenticationToken> storageRoleConverter() {
+    Converter<Jwt, Mono<AbstractAuthenticationToken>> storageRoleConverter() {
         JwtGrantedAuthoritiesConverter scopes = new JwtGrantedAuthoritiesConverter();
         return jwt -> {
             List<GrantedAuthority> authorities = new ArrayList<>();
@@ -55,7 +51,7 @@ public class SecurityConfig {
                         .map(role -> new SimpleGrantedAuthority("ROLE_" + role.toUpperCase()))
                         .forEach(authorities::add);
             }
-            return new JwtAuthenticationToken(jwt, List.copyOf(authorities), jwt.getSubject());
+            return Mono.just(new JwtAuthenticationToken(jwt, List.copyOf(authorities), jwt.getSubject()));
         };
     }
 }

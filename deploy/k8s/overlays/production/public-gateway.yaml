@@ -1,0 +1,68 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: med-center-public
+  namespace: med-center
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-production
+    cert-manager.io/revision-history-limit: "3"
+spec:
+  gatewayClassName: eg
+  listeners:
+    - name: portal-http
+      protocol: HTTP
+      port: 80
+      hostname: portal.example.org
+      allowedRoutes:
+        namespaces:
+          from: Same
+    - name: api-http
+      protocol: HTTP
+      port: 80
+      hostname: api.example.org
+      allowedRoutes:
+        namespaces:
+          from: Same
+    - name: auth-http
+      protocol: HTTP
+      port: 80
+      hostname: auth.example.org
+      allowedRoutes:
+        namespaces:
+          from: Same
+    - name: portal-https
+      protocol: HTTPS
+      port: 443
+      hostname: portal.example.org
+      allowedRoutes:
+        namespaces:
+          from: Same
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - kind: Secret
+            name: med-center-public-tls
+    - name: api-https
+      protocol: HTTPS
+      port: 443
+      hostname: api.example.org
+      allowedRoutes:
+        namespaces:
+          from: Same
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - kind: Secret
+            name: med-center-public-tls
+    - name: auth-https
+      protocol: HTTPS
+      port: 443
+      hostname: auth.example.org
+      allowedRoutes:
+        namespaces:
+          from: Same
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - kind: Secret
+            name: med-center-public-tls

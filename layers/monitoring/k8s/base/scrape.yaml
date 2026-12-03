@@ -12,7 +12,7 @@ scrape_configs:
     static_configs:
       - targets:
           - gateway.med-center.svc.cluster.local:8081
-          - trusted-app.med-center.svc.cluster.local:8081
+          - doctor-registry-api.med-center.svc.cluster.local:8081
 
   - job_name: storage-actuator
     metrics_path: /actuator/prometheus

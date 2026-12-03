@@ -8,11 +8,10 @@ secretGenerator:
     literals:
       - postgres-username=medical
       - postgres-password=medical_dev_password
-      - trusted-app-client-secret=trusted-app-local-secret
 generatorOptions:
   disableNameSuffixHash: true
 patches:
-  - path: trusted-app-patch.yaml
+  - path: doctor-registry-api-patch.yaml
     target:
       kind: Deployment
-      name: trusted-app
+      name: doctor-registry-api

@@ -1,5 +1,8 @@
 # Storage layer
 
+Runtime database access is explicit SQL over R2DBC `DatabaseClient`. JDBC is
+used only by Flyway to apply schema migrations.
+
 `sensitive-data-repository` stores the declared `PatientEhrDto` as immutable,
 encrypted PostgreSQL versions and stores encrypted arbitrary file bytes in S3.
 Each card has its own ML-KEM-768 key pair. The public key is in PostgreSQL; its
@@ -26,8 +29,10 @@ Keycloak Admin Console, or recreate the disposable local realm.
 - `GET /api/v1/cards` lists only cards assigned to the authenticated doctor's
   Keycloak `sub`.
 - `GET` and `PUT /api/v1/cards/{patientId}/ehr` read or replace the full
-  `PatientEhrDto`. The returned change summary identifies changed top-level DTO
-  fields; values stay encrypted in PostgreSQL.
+  `PatientEhrDto`. `GET` returns the current version as an ETag; `PUT` requires
+  the matching quoted ETag in `If-Match`. A stale write returns HTTP 409. The
+  returned change summary identifies changed top-level DTO fields; values stay
+  encrypted in PostgreSQL.
 - `GET /api/v1/cards/{patientId}/ehr/versions` lists immutable snapshots.
 - `POST /api/v1/cards/{patientId}/ehr/restore/{version}` restores an earlier
   snapshot as a new version.

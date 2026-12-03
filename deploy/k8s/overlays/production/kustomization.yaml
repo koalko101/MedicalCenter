@@ -1,0 +1,29 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../../../layers/buffered/k8s/overlays/cluster
+  - ../../../../layers/medical/k8s/overlays/cluster
+  - ../../../../layers/storage/k8s/overlays/cluster
+  - ../../../../layers/backup/k8s/overlays/cluster
+  - ../../../../layers/monitoring/k8s/overlays/cluster
+  - cluster-issuer.yaml
+  - gateway-class.yaml
+  - public-gateway.yaml
+  - public-routes.yaml
+patches:
+  - path: gateway-identity-patch.yaml
+    target:
+      kind: Deployment
+      name: gateway
+  - path: keycloak-hostname-patch.yaml
+    target:
+      kind: Deployment
+      name: keycloak
+  - path: doctor-registry-identity-patch.yaml
+    target:
+      kind: Deployment
+      name: doctor-registry-api
+  - path: storage-identity-patch.yaml
+    target:
+      kind: Deployment
+      name: sensitive-data-repository

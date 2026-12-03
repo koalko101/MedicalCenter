@@ -1,7 +1,7 @@
 FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /workspace
 COPY . .
-RUN mvn -B -pl layers/medical/apps/trusted-app -am package -DskipTests
+RUN mvn -B -pl layers/medical/apps/doctor-registry-api -am package -DskipTests
 
 FROM eclipse-temurin:21-jre
 RUN apt-get update \
@@ -9,7 +9,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --system --uid 10002 --create-home trustedapp
 WORKDIR /app
-COPY --from=build /workspace/layers/medical/apps/trusted-app/target/trusted-app-1.0.0-SNAPSHOT.jar /app/trusted-app.jar
+COPY --from=build /workspace/layers/medical/apps/doctor-registry-api/target/doctor-registry-api-1.0.0.jar /app/doctor-registry-api.jar
 USER 10002
 EXPOSE 8080 8081
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-jar", "/app/trusted-app.jar"]
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-jar", "/app/doctor-registry-api.jar"]

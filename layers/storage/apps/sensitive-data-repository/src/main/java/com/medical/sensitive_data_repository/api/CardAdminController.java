@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import reactor.core.publisher.Mono;
 
 import com.medical.sensitive_data_repository.service.MedicalCardService;
 
@@ -22,7 +23,7 @@ public class CardAdminController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public CardAssignmentResponse assign(@Valid @RequestBody CardAssignmentRequest request,
+    public Mono<CardAssignmentResponse> assign(@Valid @RequestBody CardAssignmentRequest request,
             @AuthenticationPrincipal Jwt jwt) {
         return cards.assign(request, jwt.getSubject());
     }

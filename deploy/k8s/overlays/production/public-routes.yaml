@@ -1,0 +1,75 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: public-portal
+  namespace: med-center
+spec:
+  parentRefs:
+    - name: med-center-public
+  hostnames:
+    - portal.example.org
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: gateway
+          port: 8080
+      timeouts:
+        request: 3600s
+        backendRequest: 3600s
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: public-api
+  namespace: med-center
+spec:
+  parentRefs:
+    - name: med-center-public
+  hostnames:
+    - api.example.org
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /api/v1/doctors
+      backendRefs:
+        - name: doctor-registry-api
+          port: 8080
+      timeouts:
+        request: 60s
+        backendRequest: 60s
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /api/v1/cards
+      backendRefs:
+        - name: sensitive-data-repository
+          port: 8080
+      timeouts:
+        request: 3600s
+        backendRequest: 3600s
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: public-identity
+  namespace: med-center
+spec:
+  parentRefs:
+    - name: med-center-public
+  hostnames:
+    - auth.example.org
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: keycloak
+          port: 8080
+      timeouts:
+        request: 60s
+        backendRequest: 60s

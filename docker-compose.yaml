@@ -28,7 +28,7 @@ services:
     build:
       context: .
       dockerfile: layers/buffered/apps/gateway/Dockerfile
-    image: buffered-gateway:latest
+    image: buffered-gateway:1.0.0
     restart: unless-stopped
     environment:
       GATEWAY_R2DBC_URL: r2dbc:postgresql://buffered-postgres:5432/${BUFFERED_DB_NAME:-user_data}
@@ -103,7 +103,7 @@ services:
   medical-vault:
     image: hashicorp/vault:1.18
     restart: unless-stopped
-    command: ["server", "-dev", "-dev-root-token-id=dev-storage-root-token", "-dev-listen-address=0.0.0.0:8200"]
+    command: ["server", "-dev", "-dev-root-token-id=${VAULT_TOKEN:-dev-storage-root-token}", "-dev-listen-address=0.0.0.0:8200"]
     cap_add:
       - IPC_LOCK
     environment:
@@ -122,7 +122,7 @@ services:
     build:
       context: layers/buffered/apps/keycloak
       dockerfile: Dockerfile
-    command: ["start-dev", "--import-realm"]
+    command: ["start", "--import-realm", "--http-enabled=true"]
     environment:
       KC_DB: postgres
       KC_DB_URL_HOST: keycloak-db
@@ -132,6 +132,7 @@ services:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-dev_admin_password}
       KC_HOSTNAME: http://localhost:8080
+      KC_HOSTNAME_STRICT: "false"
       KC_HEALTH_ENABLED: "true"
       KC_METRICS_ENABLED: "true"
     ports:
@@ -143,23 +144,25 @@ services:
       keycloak-db:
         condition: service_healthy
 
-  trusted-app:
+  doctor-registry-api:
     build:
       context: .
-      dockerfile: layers/medical/apps/trusted-app/Dockerfile
-    image: med-center-trusted-app:latest
+      dockerfile: layers/medical/apps/doctor-registry-api/Dockerfile
+    image: med-center-doctor-registry-api:1.0.0
     restart: unless-stopped
     environment:
+      MEDICAL_R2DBC_URL: r2dbc:postgresql://medical-postgres:5432/medical_data
       MEDICAL_JDBC_URL: jdbc:postgresql://medical-postgres:5432/medical_data
       MEDICAL_DB_USER: medical
-      MEDICAL_DB_PASSWORD: ${MEDICAL_DB_PASSWORD:-medical_dev_password}
+      MEDICAL_DB_PASSWORD: ${MEDICAL_DB_PASSWORD:-}
       KEYCLOAK_BASE_URL: http://keycloak:8080
       KEYCLOAK_ISSUER_URI: http://localhost:8080/realms/clinic
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/clinic/protocol/openid-connect/certs
-      TRUSTED_APP_CLIENT_SECRET: ${TRUSTED_APP_CLIENT_SECRET:-trusted-app-local-secret}
+      DOCTOR_REGISTRY_CLIENT_SECRET: ${DOCTOR_REGISTRY_CLIENT_SECRET:-}
       APP_SECURITY_CSRF_ENABLED: ${APP_SECURITY_CSRF_ENABLED:-false}
     ports:
       - "127.0.0.1:8083:8080"
+      - "127.0.0.1:8085:8081"
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8081/actuator/health/readiness"]
       interval: 10s
@@ -171,21 +174,21 @@ services:
         condition: service_healthy
       keycloak:
         condition: service_started
-
   sensitive-data-repository:
     build:
       context: .
       dockerfile: layers/storage/apps/sensitive-data-repository/Dockerfile
-    image: med-center-sensitive-data-repository:latest
+    image: med-center-sensitive-data-repository:1.0.0
     restart: unless-stopped
     environment:
+      STORAGE_R2DBC_URL: r2dbc:postgresql://storage-postgres:5432/medical_storage
       STORAGE_JDBC_URL: jdbc:postgresql://storage-postgres:5432/medical_storage
       STORAGE_DB_USER: storage
       STORAGE_DB_PASSWORD: ${STORAGE_DB_PASSWORD:-storage_dev_password}
       KEYCLOAK_ISSUER_URI: http://localhost:8080/realms/clinic
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/clinic/protocol/openid-connect/certs
       VAULT_ADDR: http://medical-vault:8200
-      VAULT_TOKEN: dev-storage-root-token
+      VAULT_TOKEN: ${VAULT_TOKEN:-dev-storage-root-token}
       VAULT_KV_MOUNT: secret
       S3_ENDPOINT: ${CEPH_S3_ENDPOINT:-http://host.docker.internal:7480}
       S3_REGION: us-east-1
@@ -211,7 +214,7 @@ services:
         condition: service_started
 
   backup-agent:
-    image: med-center-backup-agent:latest
+    image: med-center-backup-agent:1.0.0
     profiles: [backup-build]
     build:
       context: layers/backup

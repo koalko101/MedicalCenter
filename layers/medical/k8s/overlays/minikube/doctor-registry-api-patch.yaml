@@ -1,12 +1,12 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: trusted-app
+  name: doctor-registry-api
 spec:
   template:
     spec:
       containers:
-        - name: trusted-app
+        - name: doctor-registry-api
           imagePullPolicy: Never
           env:
             - name: KEYCLOAK_ISSUER_URI

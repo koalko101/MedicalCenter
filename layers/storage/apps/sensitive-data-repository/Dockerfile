@@ -9,7 +9,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --system --uid 10003 --create-home storageapp
 WORKDIR /app
-COPY --from=build /workspace/layers/storage/apps/sensitive-data-repository/target/sensitive-data-repository-1.0.0-SNAPSHOT.jar /app/storage.jar
+COPY --from=build /workspace/layers/storage/apps/sensitive-data-repository/target/sensitive-data-repository-1.0.0.jar /app/storage.jar
 USER 10003
 EXPOSE 8080 8081
 ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-jar", "/app/storage.jar"]

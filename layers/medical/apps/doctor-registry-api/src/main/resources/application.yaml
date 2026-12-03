@@ -1,13 +1,10 @@
 spring:
   application:
-    name: trusted-app
-  datasource:
-    url: ${MEDICAL_JDBC_URL:jdbc:postgresql://localhost:5433/medical_data}
+    name: doctor-registry-api
+  r2dbc:
+    url: ${MEDICAL_R2DBC_URL:r2dbc:postgresql://localhost:5433/medical_data}
     username: ${MEDICAL_DB_USER:medical}
     password: ${MEDICAL_DB_PASSWORD:medical_dev_password}
-  jpa:
-    hibernate:
-      ddl-auto: validate
   flyway:
     enabled: true
     url: ${MEDICAL_JDBC_URL:jdbc:postgresql://localhost:5433/medical_data}
@@ -19,7 +16,7 @@ spring:
         jwt:
           issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8080/realms/clinic}
           jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8080/realms/clinic/protocol/openid-connect/certs}
-          audiences: trusted-app
+          audiences: doctor-registry-api
 
 server:
   port: ${SERVER_PORT:8080}
@@ -28,8 +25,8 @@ app:
   keycloak:
     base-url: ${KEYCLOAK_BASE_URL:http://localhost:8080}
     realm: ${KEYCLOAK_REALM:clinic}
-    client-id: ${KEYCLOAK_ADMIN_CLIENT_ID:trusted-app}
-    client-secret: ${TRUSTED_APP_CLIENT_SECRET:trusted-app-local-secret}
+    client-id: ${KEYCLOAK_ADMIN_CLIENT_ID:doctor-registry-api}
+    client-secret: ${DOCTOR_REGISTRY_CLIENT_SECRET:}
   security:
     csrf-enabled: ${APP_SECURITY_CSRF_ENABLED:false}
 
