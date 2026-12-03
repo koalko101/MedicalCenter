@@ -3,12 +3,16 @@ package com.medical.sensitive_data_repository.vault;
 import java.util.Base64;
 import java.util.Map;
 import java.util.UUID;
+import java.net.http.HttpClient;
+import java.time.Duration;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.HttpStatus;
@@ -24,8 +28,13 @@ public class VaultKeyStore {
     public VaultKeyStore(RestClient.Builder builder,
             @Value("${app.vault.address}") String address,
             @Value("${app.vault.token}") String token,
-            @Value("${app.vault.kv-mount}") String mount) {
-        this.client = builder.baseUrl(address).build();
+            @Value("${app.vault.kv-mount}") String mount,
+            @Value("${app.vault.connect-timeout:PT1S}") Duration connectTimeout,
+            @Value("${app.vault.read-timeout:PT2S}") Duration readTimeout) {
+        HttpClient httpClient = HttpClient.newBuilder().connectTimeout(connectTimeout).build();
+        JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
+        requestFactory.setReadTimeout(readTimeout);
+        this.client = builder.baseUrl(address).requestFactory(requestFactory).build();
         this.token = token;
         this.mount = mount;
     }
@@ -42,7 +51,14 @@ public class VaultKeyStore {
         } catch (RestClientResponseException exception) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     "Vault could not store the medical-card decryption key");
+        } catch (RestClientException exception) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Vault is temporarily unavailable");
         }
+    }
+
+    public void verifyAvailable() {
+        client.get().uri("/v1/sys/health?standbyok=true").retrieve().toBodilessEntity();
     }
 
     public byte[] readCardPrivateKey(UUID patientId) {

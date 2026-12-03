@@ -11,6 +11,9 @@ rules:
   - apiGroups: [""]
     resources: ["nodes", "namespaces", "pods"]
     verbs: ["list", "watch"]
+  - apiGroups: ["batch"]
+    resources: ["jobs", "cronjobs"]
+    verbs: ["list", "watch"]
   - apiGroups: ["apps"]
     resources: ["deployments", "replicasets", "daemonsets", "statefulsets"]
     verbs: ["list", "watch"]
@@ -50,7 +53,7 @@ spec:
           image: registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.17.0
           args:
             - --port=8080
-            - --resources=nodes,namespaces,pods,deployments,replicasets,daemonsets,statefulsets
+            - --resources=nodes,namespaces,pods,deployments,replicasets,daemonsets,statefulsets,jobs,cronjobs
           ports:
             - name: metrics
               containerPort: 8080

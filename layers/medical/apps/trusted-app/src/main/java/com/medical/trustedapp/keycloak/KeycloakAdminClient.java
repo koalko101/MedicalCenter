@@ -1,6 +1,8 @@
 package com.medical.trustedapp.keycloak;
 
 import java.net.URI;
+import java.net.http.HttpClient;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -9,9 +11,11 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.server.ResponseStatusException;
@@ -34,8 +38,13 @@ public class KeycloakAdminClient {
             @Value("${app.keycloak.base-url}") String baseUrl,
             @Value("${app.keycloak.realm:clinic}") String realm,
             @Value("${app.keycloak.client-id:trusted-app}") String clientId,
-            @Value("${app.keycloak.client-secret}") String clientSecret) {
-        this.client = builder.baseUrl(baseUrl).build();
+            @Value("${app.keycloak.client-secret}") String clientSecret,
+            @Value("${app.keycloak.connect-timeout:PT3S}") Duration connectTimeout,
+            @Value("${app.keycloak.read-timeout:PT10S}") Duration readTimeout) {
+        HttpClient httpClient = HttpClient.newBuilder().connectTimeout(connectTimeout).build();
+        JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
+        requestFactory.setReadTimeout(readTimeout);
+        this.client = builder.baseUrl(baseUrl).requestFactory(requestFactory).build();
         this.realm = realm;
         this.clientId = clientId;
         this.clientSecret = clientSecret;
@@ -79,6 +88,9 @@ public class KeycloakAdminClient {
             }
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
                     "Keycloak rejected the doctor account request");
+        } catch (RestClientException exception) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Keycloak is temporarily unavailable");
         }
     }
 

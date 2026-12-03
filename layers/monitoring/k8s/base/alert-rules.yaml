@@ -3,13 +3,15 @@ groups:
     interval: 30s
     rules:
       - record: service:request_rate:sum
-        expr: sum(rate(http_server_requests_seconds_count[5m]))
+        expr: sum(rate(http_server_requests_seconds_count{uri!~".*files.*|.*/actuator/.*"}[5m]))
       - record: service:error_ratio:ratio
-        expr: sum(rate(http_server_requests_seconds_count{status=~"5.."}[5m])) / clamp_min(sum(rate(http_server_requests_seconds_count[5m])), 0.000001)
+        expr: (sum(rate(http_server_requests_seconds_count{status=~"5..",uri!~".*files.*|.*/actuator/.*"}[5m])) / sum(rate(http_server_requests_seconds_count{uri!~".*files.*|.*/actuator/.*"}[5m]))) and (sum(rate(http_server_requests_seconds_count{uri!~".*files.*|.*/actuator/.*"}[5m])) > 0)
       - record: service:availability:ratio
         expr: 1 - service:error_ratio:ratio
       - record: service:latency_p95:seconds
-        expr: histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket[5m])))
+        expr: histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{uri!~".*files.*|.*/actuator/.*"}[5m])))
+      - record: medical_backup_expected
+        expr: vector(1)
       - alert: ServiceAvailabilitySLOBurn
         expr: service:error_ratio:ratio > 0.001
         for: 5m
@@ -29,7 +31,7 @@ groups:
           summary: "Interactive API p95 latency exceeds 500 ms"
           description: "File streaming and backup/restore operations are excluded from this latency objective."
       - alert: MedicalBackupStale
-        expr: time() - max(backup_last_success_timestamp_seconds{job="medical-backup"}) > 1200
+        expr: (time() - max(max_over_time(backup_last_success_timestamp_seconds{job="medical-backup"}[30d])) > 1200) or (medical_backup_expected unless max(max_over_time(backup_last_success_timestamp_seconds{job="medical-backup"}[30d])))
         for: 2m
         labels:
           severity: critical
@@ -37,3 +39,39 @@ groups:
         annotations:
           summary: "No successful medical backup in the last 20 minutes"
           description: "Inspect the medical-backup CronJob and backup repository before the 15 minute target RPO is exceeded."
+      - alert: KubernetesPodCrashLooping
+        expr: max_over_time(kube_pod_container_status_waiting_reason{reason="CrashLoopBackOff"}[5m]) > 0
+        for: 5m
+        labels:
+          severity: warning
+          signal: saturation
+        annotations:
+          summary: "A container has been restarting repeatedly"
+          description: "Inspect pod events and logs for the affected namespace and pod."
+      - alert: KubernetesDeploymentUnavailable
+        expr: kube_deployment_status_replicas_available < kube_deployment_spec_replicas
+        for: 5m
+        labels:
+          severity: critical
+          signal: availability
+        annotations:
+          summary: "A deployment has fewer ready replicas than desired"
+          description: "Check readiness probes, scheduling events, and dependency health."
+      - alert: MonitoringTargetDown
+        expr: up == 0
+        for: 5m
+        labels:
+          severity: warning
+          signal: availability
+        annotations:
+          summary: "A metrics scrape target is unavailable"
+          description: "Check the service endpoint, network policy, and target readiness."
+      - alert: CephClusterUnhealthy
+        expr: ceph_health_status > 0
+        for: 2m
+        labels:
+          severity: critical
+          signal: availability
+        annotations:
+          summary: "Ceph reports a degraded or unhealthy cluster"
+          description: "Inspect Ceph health details with the Rook toolbox before data loss or RGW errors occur."

@@ -1,7 +1,7 @@
 # Monitoring layer
 
 This layer owns service health and observability. It deploys VictoriaMetrics
-scraping Spring Actuator and Keycloak metrics plus kube-state-metrics, Vector
+scraping Spring Actuator, Keycloak, Ceph manager metrics, and kube-state-metrics, Vector
 collecting Kubernetes pod logs, VictoriaLogs storing them, and Grafana with both
 data sources provisioned.
 

@@ -50,23 +50,28 @@ in the Storage container while serving a download, then deleted.
 ## Local Compose
 
 Build and start with the repository's existing Linux/zsh stack commands. The
-Storage API binds to `127.0.0.1:8084`; Vault and the MinIO console bind to local
-ports `8200` and `9001`. API routes remain bearer-token protected. For local
-development the compose file uses a Vault dev server and its root token, plus
-development MinIO credentials. **Vault dev storage is in memory. Restarting or
+Storage API binds to `127.0.0.1:8084`; Vault binds to local port `8200`.
+Compose connects to Ceph RGW at `CEPH_S3_ENDPOINT` using `S3_ACCESS_KEY` and
+`S3_SECRET_KEY` from `.env`. Copy `.env.example` to `.env` and set credentials
+for a pre-created `medical-files` RGW bucket. The endpoint must be reachable
+from Docker; Compose does not expose RGW. API routes remain bearer-token protected. For local
+development the compose file uses a Vault dev server and its root token.
+**Vault dev storage is in memory. Restarting or
 recreating that Vault loses every card private key and makes existing encrypted
 records unreadable. Use a persistent, initialized Vault for any data that must
 survive restarts.**
 
 ## Kubernetes
 
-`k8s/overlays/minikube` adds local MinIO and a Vault dev server. It is disposable:
-recreating the Vault loses the keys. `k8s/overlays/cluster` deploys the Storage
+`k8s/overlays/minikube` installs a one-node Rook-Ceph test cluster with RGW and
+a Vault dev server. It is disposable and non-redundant: recreating Vault loses
+the keys, and losing the Minikube node loses Ceph data. `k8s/overlays/cluster` deploys the Storage
 API and its PostgreSQL database and expects externally managed Vault, S3, and
 Kubernetes Secrets. Replace the example issuer, Vault, and S3 endpoints in
 `external-services-patch.yaml` and create `storage-secrets` in namespace
 `med-center` with `postgres-username`, `postgres-password`, `vault-token`,
-`s3-access-key`, and `s3-secret-key`.
+`s3-access-key`, and `s3-secret-key`. The RGW bucket must already exist and the
+S3 identity should be scoped to that bucket; the app no longer creates buckets.
 
 Use a Vault KV v2 mount and a dedicated token with only create/read access to
 card keys. For a `secret/` mount, a minimal policy is:

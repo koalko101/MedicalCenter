@@ -10,5 +10,5 @@ spec:
           containers:
             - name: backup
               env:
-                - name: CREATE_BACKUP_BUCKET
+                - name: SET_BACKUP_RETENTION
                   value: "true"

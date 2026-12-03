@@ -17,15 +17,21 @@ if [[ ! -s "$identity_file" ]]; then
   chmod 600 "$identity_file"
 fi
 age_recipient="$(age-keygen -y "$identity_file")"
+rgw_endpoint="http://rook-ceph-rgw-medical.rook-ceph.svc.cluster.local:80"
+backup_access="$(kubectl get secret medical-backups -n backup -o jsonpath='{.data.AWS_ACCESS_KEY_ID}' | base64 --decode)"
+backup_secret="$(kubectl get secret medical-backups -n backup -o jsonpath='{.data.AWS_SECRET_ACCESS_KEY}' | base64 --decode)"
+source_access="$(kubectl get secret medical-files -n med-center -o jsonpath='{.data.AWS_ACCESS_KEY_ID}' | base64 --decode)"
+source_secret="$(kubectl get secret medical-files -n med-center -o jsonpath='{.data.AWS_SECRET_ACCESS_KEY}' | base64 --decode)"
 
 kubectl create namespace backup --dry-run=client -o yaml | kubectl apply -f -
 kubectl create secret generic backup-secrets -n backup \
   --from-literal=age-recipient="$age_recipient" \
-  --from-literal=backup-s3-endpoint="${BACKUP_S3_ENDPOINT:-http://backup-repository:9000}" \
-  --from-literal=s3-access-key="${BACKUP_S3_ACCESS_KEY:-backupadmin}" \
-  --from-literal=s3-secret-key="${BACKUP_S3_SECRET_KEY:-backup_dev_password}" \
-  --from-literal=source-s3-access-key="${SOURCE_S3_ACCESS_KEY:-minioadmin}" \
-  --from-literal=source-s3-secret-key="${SOURCE_S3_SECRET_KEY:-minioadmin}" \
+  --from-literal=backup-s3-endpoint="$rgw_endpoint" \
+  --from-literal=s3-access-key="$backup_access" \
+  --from-literal=s3-secret-key="$backup_secret" \
+  --from-literal=source-s3-endpoint="$rgw_endpoint" \
+  --from-literal=source-s3-access-key="$source_access" \
+  --from-literal=source-s3-secret-key="$source_secret" \
   --from-literal=gateway-db-user="${GATEWAY_DB_USER:-gateway}" \
   --from-literal=gateway-db-password="${GATEWAY_DB_PASSWORD:-gateway_dev_password}" \
   --from-literal=keycloak-db-user="${KEYCLOAK_DB_USER:-keycloak}" \

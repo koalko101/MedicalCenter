@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.UUID;
+import java.time.Duration;
 
 import javax.crypto.Cipher;
 import javax.crypto.CipherInputStream;
@@ -153,7 +154,11 @@ public class MedicalFileService {
         try {
             EncryptedPayload payload = readCryptoMetadata(encrypted);
             s3.putObject(PutObjectRequest.builder().bucket(bucket).key(objectKey)
-                    .contentType("application/octet-stream").build(), RequestBody.fromFile(encrypted));
+                    .contentType("application/octet-stream")
+                    .overrideConfiguration(config -> config
+                            .apiCallAttemptTimeout(Duration.ofMinutes(15))
+                            .apiCallTimeout(Duration.ofHours(1)))
+                    .build(), RequestBody.fromFile(encrypted));
             MedicalFileVersion saved = files.saveAndFlush(new MedicalFileVersion(card.getPatientId(), fileId,
                     version, objectKey, payload.encapsulation(), payload.nonce(), false, actor));
             String details = restoredFrom == null ? "{}" : "{\"restoredFromVersion\":" + restoredFrom + "}";
@@ -201,7 +206,11 @@ public class MedicalFileService {
         Path plaintext = tempFile("med-center-download-", ".plain");
         byte[] privateKey = null;
         try {
-            s3.getObject(GetObjectRequest.builder().bucket(bucket).key(version.getObjectKey()).build(),
+            s3.getObject(GetObjectRequest.builder().bucket(bucket).key(version.getObjectKey())
+                            .overrideConfiguration(config -> config
+                                    .apiCallAttemptTimeout(Duration.ofMinutes(15))
+                                    .apiCallTimeout(Duration.ofHours(1)))
+                            .build(),
                     ResponseTransformer.toFile(encrypted));
             privateKey = vault.readCardPrivateKey(version.getPatientId());
             Cipher cipher = encryption.newDecryptor(privateKey,

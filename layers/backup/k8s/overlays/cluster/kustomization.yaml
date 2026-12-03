@@ -3,5 +3,3 @@ kind: Kustomization
 namespace: backup
 resources:
   - ../../base
-patches:
-  - path: local-repository-off.yaml

@@ -34,10 +34,10 @@ app:
     token: ${VAULT_TOKEN:}
     kv-mount: ${VAULT_KV_MOUNT:secret}
   s3:
-    endpoint: ${S3_ENDPOINT:http://localhost:9000}
+    endpoint: ${S3_ENDPOINT}
     region: ${S3_REGION:us-east-1}
-    access-key: ${S3_ACCESS_KEY:minioadmin}
-    secret-key: ${S3_SECRET_KEY:minioadmin}
+    access-key: ${S3_ACCESS_KEY}
+    secret-key: ${S3_SECRET_KEY}
     bucket: ${S3_BUCKET:medical-files}
 
 management:
@@ -57,6 +57,9 @@ management:
       probes:
         enabled: true
       show-details: never
+      group:
+        readiness:
+          include: readinessState,db,storageDependencies
   health:
     livenessstate:
       enabled: true

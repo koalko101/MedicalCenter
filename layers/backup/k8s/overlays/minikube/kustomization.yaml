@@ -5,4 +5,4 @@ resources:
   - ../../base
 patches:
   - path: vault-snapshot-patch.yaml
-  - path: bucket-patch.yaml
+  - path: retention-patch.yaml

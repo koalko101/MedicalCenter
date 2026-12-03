@@ -24,9 +24,12 @@ push_metric() {
 push_metric backup_last_attempt_timestamp_seconds "$timestamp_epoch"
 trap 'result=$?; if [ "$result" -eq 0 ]; then push_metric backup_last_success_timestamp_seconds "$(date -u +%s)"; else push_metric backup_last_failure_timestamp_seconds "$(date -u +%s)"; fi; exit "$result"' EXIT
 
-if [ "${CREATE_BACKUP_BUCKET:-false}" = "true" ]; then
-  aws --endpoint-url "$BACKUP_S3_ENDPOINT" s3api head-bucket --bucket medical-backups >/dev/null 2>&1 || \
-    aws --endpoint-url "$BACKUP_S3_ENDPOINT" s3api create-bucket --bucket medical-backups >/dev/null
+if [ "${SET_BACKUP_RETENTION:-false}" = "true" ]; then
+  cat > /tmp/backup-lifecycle.json <<'EOF'
+{"Rules":[{"ID":"expire-encrypted-backups-after-90-days","Status":"Enabled","Filter":{"Prefix":""},"Expiration":{"Days":90}}]}
+EOF
+  aws --endpoint-url "$BACKUP_S3_ENDPOINT" s3api put-bucket-lifecycle-configuration \
+    --bucket medical-backups --lifecycle-configuration file:///tmp/backup-lifecycle.json >/dev/null
 fi
 
 backup_database() {
@@ -35,7 +38,7 @@ backup_database() {
   pg_dump --host="$host" --username="$username" --dbname="$database" --format=custom --no-owner \
     | age --recipient "$AGE_RECIPIENT" \
     | aws --endpoint-url "$BACKUP_S3_ENDPOINT" s3 cp - "s3://medical-backups/postgres/${name}/${timestamp}.dump.age" \
-        --only-show-errors --sse AES256
+        --only-show-errors
   unset PGPASSWORD
 }
 
@@ -51,14 +54,14 @@ if [ "${ENABLE_VAULT_SNAPSHOT:-true}" = "true" ]; then
     "$VAULT_ADDR/v1/sys/storage/raft/snapshot" \
     | age --recipient "$AGE_RECIPIENT" \
     | aws --endpoint-url "$BACKUP_S3_ENDPOINT" s3 cp - "s3://medical-backups/vault/${timestamp}.raft.age" \
-        --only-show-errors --sse AES256
+        --only-show-errors
 fi
 
 # Medical file objects are already encrypted by the storage application. Copy them as opaque objects.
-rclone config create medical-source s3 provider Minio env_auth false \
+rclone config create medical-source s3 provider Ceph env_auth false \
   access_key_id "$SOURCE_S3_ACCESS_KEY" secret_access_key "$SOURCE_S3_SECRET_KEY" \
   endpoint "$SOURCE_S3_ENDPOINT" >/dev/null
-rclone config create backup-target s3 provider Minio env_auth false \
+rclone config create backup-target s3 provider Ceph env_auth false \
   access_key_id "$BACKUP_S3_ACCESS_KEY" secret_access_key "$BACKUP_S3_SECRET_KEY" \
   endpoint "$BACKUP_S3_ENDPOINT" >/dev/null
 rclone mkdir backup-target:medical-backups/objects >/dev/null
@@ -66,4 +69,4 @@ rclone copy medical-source:medical-files backup-target:medical-backups/objects -
 
 printf '%s\n' "$timestamp" > /tmp/backup-completed-at
 aws --endpoint-url "$BACKUP_S3_ENDPOINT" s3 cp /tmp/backup-completed-at \
-  "s3://medical-backups/status/last-success.txt" --only-show-errors --sse AES256
+  "s3://medical-backups/status/last-success.txt" --only-show-errors

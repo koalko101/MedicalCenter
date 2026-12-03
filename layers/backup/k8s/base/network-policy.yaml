@@ -9,24 +9,6 @@ spec:
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: backup-repository-only-from-jobs
-spec:
-  podSelector:
-    matchLabels:
-      app: backup-repository
-  policyTypes: [Ingress]
-  ingress:
-    - from:
-        - podSelector:
-            matchLabels:
-              app: medical-backup
-      ports:
-        - protocol: TCP
-          port: 9000
----
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
   name: backup-job-egress
 spec:
   podSelector:
@@ -42,21 +24,12 @@ spec:
             matchExpressions:
               - key: app
                 operator: In
-                values: [gateway-postgres, keycloak-postgres, medical-postgres, storage-postgres, minio, vault]
+                values: [gateway-postgres, keycloak-postgres, medical-postgres, storage-postgres, vault]
       ports:
         - protocol: TCP
           port: 5432
         - protocol: TCP
-          port: 9000
-        - protocol: TCP
           port: 8200
-    - to:
-        - podSelector:
-            matchLabels:
-              app: backup-repository
-      ports:
-        - protocol: TCP
-          port: 9000
     - to:
         - namespaceSelector:
             matchLabels:
@@ -67,6 +40,16 @@ spec:
       ports:
         - protocol: TCP
           port: 8428
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: rook-ceph
+          podSelector:
+            matchLabels:
+              app: rook-ceph-rgw
+      ports:
+        - protocol: TCP
+          port: 80
     - to:
         - namespaceSelector:
             matchLabels:

@@ -14,16 +14,25 @@ Each layer has a Kustomize base and overlays:
 From the repository root in Linux/zsh, run these four commands:
 
 ```zsh
-minikube start
+minikube start --kubernetes-version=v1.36.0 --cpus=6 --memory=10240 --disk-size=60g
 docker compose --profile backup-build build
 minikube image load buffered-gateway:latest && minikube image load med-center-keycloak:26.8.1-clinic && minikube image load med-center-trusted-app:latest && minikube image load med-center-sensitive-data-repository:latest && minikube image load med-center-backup-agent:latest
 zsh layers/buffered/k8s/overlays/minikube/deploy.zsh && zsh layers/medical/k8s/overlays/minikube/deploy.zsh && zsh layers/storage/k8s/overlays/minikube/deploy.zsh && kubectl apply -k layers/monitoring/k8s/overlays/minikube && zsh layers/backup/k8s/overlays/minikube/deploy.zsh
 ```
 
+The first three layers deploy before monitoring/backup. The storage script installs
+pinned Rook v1.21.3, a one-node Ceph test cluster, RGW, and separate OBC buckets
+and credentials for medical objects and backup artifacts. It needs Internet access
+to fetch the pinned Rook manifests and Ceph images. The 10 GiB Minikube profile is
+for local development only; the test cluster has one monitor and one data copy.
+It is not a redundant or production storage cluster. Rook's test profile consumes
+available raw devices inside the disposable Minikube node; never point this profile
+at a production Kubernetes cluster.
+
 The buffered, medical, and storage overlays derive the minikube node IP and set the
 matching Keycloak issuer before applying manifests. NodePorts expose only
 Keycloak (`30081`) and the gateway (`30080`). The trusted-app, PostgreSQL,
-Valkey, Storage API, PostgreSQL, MinIO, Vault, VictoriaMetrics, VictoriaLogs, and Grafana Services are internal
+Valkey, Storage API, PostgreSQL, Ceph RGW, Vault, VictoriaMetrics, VictoriaLogs, and Grafana Services are internal
 ClusterIP Services. For minikube on Linux, open the applications at
 `http://$(minikube ip):30080` and `http://$(minikube ip):30081`.
 
