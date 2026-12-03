@@ -50,6 +50,8 @@ spec:
                   name: gateway-secrets
                   key: registrar-subject
                   optional: true
+            - name: APP_SECURITY_CSRF_ENABLED
+              value: "false"
           startupProbe:
             httpGet:
               path: /actuator/health/readiness

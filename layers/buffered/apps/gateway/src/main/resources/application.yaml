@@ -28,6 +28,7 @@ spring:
 
 app:
   security:
+    csrf-enabled: ${APP_SECURITY_CSRF_ENABLED:false}
     # Fail closed until an administrator assigns the single registrar account.
     registrar-subject: ${REGISTRAR_SUBJECT:}
 
@@ -54,4 +55,8 @@ management:
       enabled: true
 
 logging:
-  config: classpath:logback-spring.xml
+  level:
+    root: ${LOG_LEVEL:INFO}
+  structured:
+    format:
+      console: ecs

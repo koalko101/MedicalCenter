@@ -16,6 +16,7 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.web.server.csrf.CookieServerCsrfTokenRepository;
 import org.springframework.security.web.server.SecurityWebFilterChain;
 import reactor.core.publisher.Mono;
 
@@ -23,15 +24,24 @@ import reactor.core.publisher.Mono;
 public class SecurityConfig {
 
     @Bean
-    SecurityWebFilterChain securityWebFilterChain(ServerHttpSecurity http) {
+    SecurityWebFilterChain securityWebFilterChain(
+            ServerHttpSecurity http,
+            Converter<Jwt, Mono<AbstractAuthenticationToken>> roleConverter,
+            @Value("${app.security.csrf-enabled:false}") boolean csrfEnabled) {
         return http
-                .csrf(ServerHttpSecurity.CsrfSpec::disable)
+                .csrf(csrf -> {
+                    if (csrfEnabled) {
+                        csrf.csrfTokenRepository(CookieServerCsrfTokenRepository.withHttpOnlyFalse());
+                    } else {
+                        csrf.disable();
+                    }
+                })
                 .authorizeExchange(exchanges -> exchanges
                         .pathMatchers("/actuator/health/**", "/v3/api-docs/**", "/swagger-ui/**").permitAll()
                         .pathMatchers("/api/v1/tickets/registrar/**").hasRole("REGISTRAR")
                         .pathMatchers("/api/v1/tickets/**").hasRole("USER")
                         .anyExchange().authenticated())
-                .oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(roleConverter())))
+                .oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(roleConverter)))
                 .build();
     }
 

@@ -1,0 +1,12 @@
+services:
+  gateway:
+    image: buffered-gateway:latest
+    build:
+      context: .
+      dockerfile: layers/buffered/apps/gateway/Dockerfile
+
+  keycloak:
+    image: med-center-keycloak:26.8.1-clinic
+    build:
+      context: layers/buffered/apps/keycloak
+      dockerfile: Dockerfile
