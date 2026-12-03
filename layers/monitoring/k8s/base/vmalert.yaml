@@ -33,14 +33,20 @@ spec:
               containerPort: 8880
           readinessProbe:
             httpGet:
-              path: /health
+              path: /-/ready
               port: http
             periodSeconds: 10
           livenessProbe:
             httpGet:
-              path: /health
+              path: /-/healthy
               port: http
             periodSeconds: 20
+          startupProbe:
+            httpGet:
+              path: /-/ready
+              port: http
+            periodSeconds: 5
+            failureThreshold: 24
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

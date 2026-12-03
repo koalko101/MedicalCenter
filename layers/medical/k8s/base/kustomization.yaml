@@ -3,4 +3,5 @@ kind: Kustomization
 namespace: med-center
 resources:
   - trusted-app.yaml
+  - trusted-app-autoscaling.yaml
   - medical-postgres.yaml

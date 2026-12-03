@@ -4,5 +4,6 @@ namespace: med-center
 resources:
   - namespace.yaml
   - gateway.yaml
+  - gateway-autoscaling.yaml
   - keycloak.yaml
   - dependencies.yaml

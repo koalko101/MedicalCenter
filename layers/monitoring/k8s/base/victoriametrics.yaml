@@ -35,13 +35,21 @@ spec:
             - name: http
               containerPort: 8428
           readinessProbe:
-            tcpSocket:
+            httpGet:
+              path: /-/ready
               port: http
             periodSeconds: 10
           livenessProbe:
-            tcpSocket:
+            httpGet:
+              path: /-/healthy
               port: http
             periodSeconds: 20
+          startupProbe:
+            httpGet:
+              path: /-/ready
+              port: http
+            periodSeconds: 5
+            failureThreshold: 36
           volumeMounts:
             - name: data
               mountPath: /storage

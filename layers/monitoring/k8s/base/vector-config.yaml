@@ -1,5 +1,9 @@
 data_dir: /var/lib/vector
 
+api:
+  enabled: true
+  address: 127.0.0.1:8686
+
 sources:
   kubernetes_logs:
     type: kubernetes_logs

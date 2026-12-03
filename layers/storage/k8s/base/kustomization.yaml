@@ -3,3 +3,4 @@ kind: Kustomization
 resources:
   - storage-postgres.yaml
   - sensitive-data-repository.yaml
+  - sensitive-data-repository-autoscaling.yaml

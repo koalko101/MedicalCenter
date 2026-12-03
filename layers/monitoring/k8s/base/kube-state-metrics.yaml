@@ -57,14 +57,24 @@ spec:
           ports:
             - name: metrics
               containerPort: 8080
+            - name: self-metrics
+              containerPort: 8081
           readinessProbe:
-            tcpSocket:
-              port: metrics
+            httpGet:
+              path: /readyz
+              port: self-metrics
             periodSeconds: 10
           livenessProbe:
-            tcpSocket:
+            httpGet:
+              path: /livez
               port: metrics
             periodSeconds: 20
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: metrics
+            periodSeconds: 5
+            failureThreshold: 24
           resources:
             requests:
               cpu: 50m

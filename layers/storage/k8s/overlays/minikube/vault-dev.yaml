@@ -38,11 +38,19 @@ spec:
               containerPort: 8200
           readinessProbe:
             httpGet:
-              path: /v1/sys/health
+              path: "/v1/sys/health?standbyok=true&perfstandbyok=true"
               port: api
             periodSeconds: 5
+            timeoutSeconds: 3
           livenessProbe:
             httpGet:
-              path: /v1/sys/health
+              path: "/v1/sys/health?standbyok=true&perfstandbyok=true&sealedcode=200&uninitcode=200"
               port: api
             periodSeconds: 20
+            timeoutSeconds: 3
+          startupProbe:
+            httpGet:
+              path: "/v1/sys/health?standbyok=true&perfstandbyok=true"
+              port: api
+            periodSeconds: 5
+            failureThreshold: 24

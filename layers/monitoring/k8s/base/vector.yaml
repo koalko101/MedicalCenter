@@ -47,6 +47,9 @@ spec:
         - name: vector
           image: timberio/vector:0.50.0-alpine
           args: ["--config", "/etc/vector/vector.yaml"]
+          ports:
+            - name: health
+              containerPort: 8686
           securityContext:
             runAsUser: 0
             readOnlyRootFilesystem: true
@@ -62,6 +65,24 @@ spec:
               readOnly: true
             - name: vector-data
               mountPath: /var/lib/vector
+          livenessProbe:
+            exec:
+              command: ["/bin/sh", "-c", "wget -qO- http://127.0.0.1:8686/health >/dev/null"]
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:
+            exec:
+              command: ["/bin/sh", "-c", "wget -qO- http://127.0.0.1:8686/health >/dev/null"]
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          startupProbe:
+            exec:
+              command: ["/bin/sh", "-c", "wget -qO- http://127.0.0.1:8686/health >/dev/null"]
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 24
           resources:
             requests:
               cpu: 50m

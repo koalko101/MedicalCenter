@@ -56,6 +56,12 @@ spec:
               path: /api/health
               port: http
             periodSeconds: 20
+          startupProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 36
           volumeMounts:
             - name: data
               mountPath: /var/lib/grafana
