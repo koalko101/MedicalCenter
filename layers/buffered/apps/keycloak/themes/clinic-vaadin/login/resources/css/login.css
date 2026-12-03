@@ -1,0 +1,89 @@
+:root {
+  --clinic-blue: #1676f3;
+  --clinic-ink: #1d2939;
+  --clinic-muted: #667085;
+  --clinic-border: #d0d5dd;
+  --clinic-surface: #ffffff;
+  --clinic-background: #f5f7fa;
+}
+
+html,
+body {
+  min-height: 100%;
+  background: var(--clinic-background);
+  color: var(--clinic-ink);
+  font-family: "Inter", "Segoe UI", Arial, sans-serif;
+}
+
+body {
+  background-image: radial-gradient(ellipse at top, #eaf2ff 0, var(--clinic-background) 55%);
+}
+
+#kc-header-wrapper {
+  color: var(--clinic-ink);
+  font-size: 1.15rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  text-transform: none;
+}
+
+.kcFormCardClass,
+#kc-content-wrapper {
+  border-radius: 14px;
+}
+
+#kc-form-login input[type="text"],
+#kc-form-login input[type="password"],
+#kc-form-login input[type="submit"] {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.card-pf,
+#kc-form-wrapper {
+  background: var(--clinic-surface);
+  border: 1px solid #e4e7ec;
+  border-radius: 14px;
+  box-shadow: 0 12px 32px rgb(16 24 40 / 8%);
+}
+
+input[type="text"],
+input[type="password"],
+input[type="email"],
+input[type="tel"] {
+  min-height: 44px;
+  border: 1px solid var(--clinic-border);
+  border-radius: 8px;
+  box-shadow: none;
+  color: var(--clinic-ink);
+}
+
+input:focus {
+  border-color: var(--clinic-blue);
+  box-shadow: 0 0 0 3px rgb(22 118 243 / 16%);
+  outline: 0;
+}
+
+input[type="submit"],
+.pf-c-button.pf-m-primary {
+  min-height: 44px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--clinic-blue);
+  box-shadow: none;
+  font-weight: 600;
+}
+
+input[type="submit"]:hover,
+.pf-c-button.pf-m-primary:hover {
+  background: #0c63d4;
+}
+
+a {
+  color: #075ec9;
+}
+
+.pf-c-alert,
+.alert {
+  border-radius: 8px;
+}

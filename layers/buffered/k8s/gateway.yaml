@@ -1,0 +1,94 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gateway
+  labels:
+    app: gateway
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gateway
+  template:
+    metadata:
+      labels:
+        app: gateway
+    spec:
+      containers:
+        - name: gateway
+          image: buffered-gateway:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+            - name: management
+              containerPort: 8081
+          env:
+            - name: GATEWAY_R2DBC_URL
+              value: r2dbc:postgresql://gateway-postgres:5432/user_data
+            - name: GATEWAY_JDBC_URL
+              value: jdbc:postgresql://gateway-postgres:5432/user_data
+            - name: GATEWAY_DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: gateway-secrets
+                  key: postgres-username
+            - name: GATEWAY_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: gateway-secrets
+                  key: postgres-password
+            - name: VALKEY_HOST
+              value: gateway-valkey
+            - name: KEYCLOAK_ISSUER_URI
+              value: http://keycloak:8080/realms/clinic
+            - name: KEYCLOAK_JWK_SET_URI
+              value: http://keycloak:8080/realms/clinic/protocol/openid-connect/certs
+            - name: REGISTRAR_SUBJECT
+              valueFrom:
+                secretKeyRef:
+                  name: gateway-secrets
+                  key: registrar-subject
+                  optional: true
+          startupProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: management
+            periodSeconds: 5
+            failureThreshold: 36
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: management
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: management
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 768Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gateway
+spec:
+  selector:
+    app: gateway
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+    - name: management
+      port: 8081
+      targetPort: management
+  type: ClusterIP

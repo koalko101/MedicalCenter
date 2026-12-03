@@ -1,6 +1,7 @@
 {
   "realm": "clinic",
   "enabled": true,
+  "loginTheme": "clinic-vaadin",
   "displayName": "Медицинский центр",
   "registrationAllowed": true,
   "registrationEmailAsUsername": true,
@@ -11,6 +12,13 @@
   "verifyEmail": false,
   "sslRequired": "none",
   "bruteForceProtected": true,
+  "defaultRoles": ["USER"],
+  "roles": {
+    "realm": [
+      { "name": "USER", "description": "Самостоятельный пользователь клиники" },
+      { "name": "REGISTRAR", "description": "Регистратор; назначается администратором Keycloak" }
+    ]
+  },
   "clients": [
     {
       "clientId": "clinic-frontend",

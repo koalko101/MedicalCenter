@@ -1,11 +1,10 @@
 services:
-
   buffered-postgres:
     image: postgres:17-alpine
     environment:
       POSTGRES_DB: ${BUFFERED_DB_NAME:-user_data}
       POSTGRES_USER: ${BUFFERED_DB_USER:-gateway}
-      POSTGRES_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-g4t3w4y_P4$$w0rd}
+      POSTGRES_PASSWORD: ${GATEWAY_DB_PASSWORD:-gateway_dev_password}
     volumes:
       - buffered-db-data:/var/lib/postgresql/data
     healthcheck:
@@ -26,25 +25,33 @@ services:
 
   gateway:
     build:
-      context: ./buffered
-      dockerfile: ./layers/buffered/apps/gateway/Dockerfile
+      context: .
+      dockerfile: layers/buffered/apps/gateway/Dockerfile
     image: buffered-gateway:latest
-    container_name: buffered-gateway
     restart: unless-stopped
     environment:
+      GATEWAY_R2DBC_URL: r2dbc:postgresql://buffered-postgres:5432/${BUFFERED_DB_NAME:-user_data}
+      GATEWAY_JDBC_URL: jdbc:postgresql://buffered-postgres:5432/${BUFFERED_DB_NAME:-user_data}
+      GATEWAY_DB_USER: ${BUFFERED_DB_USER:-gateway}
+      GATEWAY_DB_PASSWORD: ${GATEWAY_DB_PASSWORD:-gateway_dev_password}
+      VALKEY_HOST: buffered-valkey
       KEYCLOAK_ISSUER_URI: http://localhost:8080/realms/clinic
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/clinic/protocol/openid-connect/certs
+      REGISTRAR_SUBJECT: ${REGISTRAR_SUBJECT:-}
+    ports:
+      - "127.0.0.1:8082:8080"
+      - "127.0.0.1:8081:8081"
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8080/actuator/health/readiness"]
-      interval: 5s
+      test: ["CMD", "curl", "-fsS", "http://localhost:8081/actuator/health/readiness"]
+      interval: 10s
       timeout: 5s
       retries: 10
+      start_period: 30s
     depends_on:
       buffered-postgres:
         condition: service_healthy
       buffered-valkey:
         condition: service_healthy
-
 
   keycloak-db:
     image: postgres:17-alpine
@@ -72,13 +79,17 @@ services:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-dev_admin_password}
       KC_HOSTNAME: http://localhost:8080
+      KC_HEALTH_ENABLED: "true"
+      KC_METRICS_ENABLED: "true"
     ports:
       - "127.0.0.1:8080:8080"
     volumes:
       - ./layers/buffered/apps/keycloak/realm-clinic.json:/opt/keycloak/data/import/clinic-realm.json:ro
+      - ./layers/buffered/apps/keycloak/themes/clinic-vaadin:/opt/keycloak/themes/clinic-vaadin:ro
     depends_on:
       keycloak-db:
         condition: service_healthy
 
 volumes:
+  buffered-db-data:
   keycloak-db-data:

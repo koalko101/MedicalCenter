@@ -5,7 +5,7 @@ import com.fasterxml.jackson.annotation.JsonValue;
 
 public enum UserRole {
     USER("user"),
-    WORKER("worker");
+    REGISTRAR("registrar");
 
     private String stringRole;
 

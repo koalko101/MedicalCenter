@@ -1,45 +1,64 @@
 package com.medical.gateway.configs;
 
-import org.springframework.beans.factory.annotation.Value;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.HttpMethod;
-import org.springframework.security.config.Customizer;
-import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
-import org.springframework.web.reactive.config.EnableWebFlux;
-import org.springframework.web.reactive.config.WebFluxConfigurer;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.convert.converter.Converter;
+import org.springframework.security.authentication.AbstractAuthenticationToken;
+import org.springframework.security.config.web.server.ServerHttpSecurity;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.web.server.SecurityWebFilterChain;
+import reactor.core.publisher.Mono;
 
-@EnableWebFlux
 @Configuration
-public class SecurityConfig implements WebFluxConfigurer {
-
-
-    @Value("app.security.csrf-enabled:false")
-    private boolean csrfEnabled;
+public class SecurityConfig {
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) {
-        
-        if (csrfEnabled) {
-            http.csrf(csrf -> csrf.csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse()));
-        } else {
-            http.csrf(csrf -> csrf.disable());
-        }
-
-        return http.cors(Customizer.withDefaults())
-                   .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                   .authorizeHttpRequests(
-                        auth -> auth.requestMatchers("/actuator/health/**").permitAll()
-                                    .requestMatchers(HttpMethod.GET, "/api/v1/clinic/**").permitAll()
-                                    .anyRequest().authenticated()
-                    )
-                   .oauth2ResourceServer(oauth2 -> oauth2.jwt(Customizer.withDefaults()))
-                   .build();
-
+    SecurityWebFilterChain securityWebFilterChain(ServerHttpSecurity http) {
+        return http
+                .csrf(ServerHttpSecurity.CsrfSpec::disable)
+                .authorizeExchange(exchanges -> exchanges
+                        .pathMatchers("/actuator/health/**", "/v3/api-docs/**", "/swagger-ui/**").permitAll()
+                        .pathMatchers("/api/v1/tickets/registrar/**").hasRole("REGISTRAR")
+                        .pathMatchers("/api/v1/tickets/**").hasRole("USER")
+                        .anyExchange().authenticated())
+                .oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(roleConverter())))
+                .build();
     }
 
+    @Bean
+    Converter<Jwt, Mono<AbstractAuthenticationToken>> roleConverter(
+            @Value("${app.security.registrar-subject:}") String registrarSubject) {
+        JwtGrantedAuthoritiesConverter scopeConverter = new JwtGrantedAuthoritiesConverter();
+        return jwt -> {
+            List<GrantedAuthority> authorities = new ArrayList<>();
+            Collection<GrantedAuthority> scopeAuthorities = scopeConverter.convert(jwt);
+            if (scopeAuthorities != null) {
+                authorities.addAll(scopeAuthorities);
+            }
 
+            Object realmAccessClaim = jwt.getClaims().get("realm_access");
+            if (realmAccessClaim instanceof Map<?, ?> realmAccess
+                    && realmAccess.get("roles") instanceof Collection<?> roles) {
+                roles.stream()
+                        .filter(String.class::isInstance)
+                        .map(String.class::cast)
+                        .filter(role -> !"REGISTRAR".equalsIgnoreCase(role)
+                                || (!registrarSubject.isBlank() && registrarSubject.equals(jwt.getSubject())))
+                        .map(role -> new SimpleGrantedAuthority("ROLE_" + role.toUpperCase()))
+                        .forEach(authorities::add);
+            }
+
+            return Mono.just(new JwtAuthenticationToken(jwt, List.copyOf(authorities), jwt.getSubject()));
+        };
+    }
 }

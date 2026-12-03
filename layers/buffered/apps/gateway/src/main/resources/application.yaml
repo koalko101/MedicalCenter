@@ -1,6 +1,23 @@
 spring:
   application:
     name: gateway
+  main:
+    web-application-type: reactive
+  r2dbc:
+    url: ${GATEWAY_R2DBC_URL:r2dbc:postgresql://localhost:5432/user_data}
+    username: ${GATEWAY_DB_USER:gateway}
+    password: ${GATEWAY_DB_PASSWORD:gateway_dev_password}
+  flyway:
+    enabled: true
+    url: ${GATEWAY_JDBC_URL:jdbc:postgresql://localhost:5432/user_data}
+    user: ${GATEWAY_DB_USER:gateway}
+    password: ${GATEWAY_DB_PASSWORD:gateway_dev_password}
+  data:
+    redis:
+      host: ${VALKEY_HOST:localhost}
+      port: ${VALKEY_PORT:6379}
+      password: ${VALKEY_PASSWORD:}
+      connect-timeout: 2s
   security:
     oauth2:
       resourceserver:
@@ -9,20 +26,32 @@ spring:
           jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8080/realms/clinic/protocol/openid-connect/certs}
           audiences: clinic-gateway
 
+app:
+  security:
+    # Fail closed until an administrator assigns the single registrar account.
+    registrar-subject: ${REGISTRAR_SUBJECT:}
+
+server:
+  port: ${SERVER_PORT:8080}
+
 management:
   server:
     address: 0.0.0.0
-    port: 8081
+    port: ${MANAGEMENT_SERVER_PORT:8081}
   endpoints:
     web:
       exposure:
         include: health,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
   health:
     livenessstate:
       enabled: true
     readinessstate:
       enabled: true
-  endpoint:
-    health:
-      probes:
-        enabled: true
+
+logging:
+  config: classpath:logback-spring.xml
