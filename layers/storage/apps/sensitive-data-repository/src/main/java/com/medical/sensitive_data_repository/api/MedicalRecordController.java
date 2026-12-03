@@ -25,6 +25,11 @@ public class MedicalRecordController {
 
     public MedicalRecordController(MedicalCardService cards) { this.cards = cards; }
 
+    @GetMapping
+    public List<AssignedCardResponse> assignedCards(@AuthenticationPrincipal Jwt jwt) {
+        return cards.assignedCards(jwt.getSubject());
+    }
+
     @GetMapping("/{patientId}/ehr")
     public PatientEhrDto read(@PathVariable UUID patientId, @AuthenticationPrincipal Jwt jwt) {
         return cards.readEhr(patientId, jwt.getSubject());

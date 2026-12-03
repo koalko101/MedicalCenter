@@ -15,6 +15,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import com.medical.sensitive_data_repository.DTO.PatientEhrDto;
 import com.medical.sensitive_data_repository.api.AuditEventResponse;
+import com.medical.sensitive_data_repository.api.AssignedCardResponse;
 import com.medical.sensitive_data_repository.api.CardAssignmentRequest;
 import com.medical.sensitive_data_repository.api.CardAssignmentResponse;
 import com.medical.sensitive_data_repository.api.EhrVersionResponse;
@@ -61,6 +62,13 @@ public class MedicalCardService {
                 "{\"doctorSubject\":\"" + safeJson(request.doctorSubject()) + "\"}"));
         return new CardAssignmentResponse(card.getPatientId(), card.getAssignedDoctorSub(), card.getCreatedAt(),
                 "ML-KEM-768 + AES-256-GCM");
+    }
+
+    @Transactional(readOnly = true)
+    public List<AssignedCardResponse> assignedCards(String doctorSubject) {
+        return cards.findAllByAssignedDoctorSubOrderByCreatedAtDesc(doctorSubject).stream()
+                .map(card -> new AssignedCardResponse(card.getPatientId(), card.getCurrentEhrVersion(), card.getCreatedAt()))
+                .toList();
     }
 
     @Transactional(readOnly = true)

@@ -23,6 +23,8 @@ Keycloak Admin Console, or recreate the disposable local realm.
 
 - `POST /api/v1/admin/cards` assigns a `patientId` to one `doctorSubject` and
   creates the per-card ML-KEM key pair.
+- `GET /api/v1/cards` lists only cards assigned to the authenticated doctor's
+  Keycloak `sub`.
 - `GET` and `PUT /api/v1/cards/{patientId}/ehr` read or replace the full
   `PatientEhrDto`. The returned change summary identifies changed top-level DTO
   fields; values stay encrypted in PostgreSQL.
