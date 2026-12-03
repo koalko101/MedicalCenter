@@ -5,9 +5,11 @@ resources:
   - ../../base
 secretGenerator:
   - name: medical-secrets
-    literals:
-      - postgres-username=medical
-      - postgres-password=medical_dev_password
+    envs:
+      - secrets/medical.env
+  - name: doctor-registry-secrets
+    envs:
+      - secrets/doctor-registry.env
 generatorOptions:
   disableNameSuffixHash: true
 patches:

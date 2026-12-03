@@ -1,8 +1,11 @@
-#!/usr/bin/env zsh
+#!/usr/bin/env bash
 set -euo pipefail
+umask 077
 
-overlay="${0:A:h}"
-minikube_ip="$(minikube ip)"
+overlay="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+repo_root="$(cd -- "$overlay/../../../../.." && pwd)"
+source "$repo_root/deploy/lib/k8s-secrets.sh"
+
 rook_overlay="$overlay/rook-ceph"
 rook_release="v1.21.3"
 rook_examples="https://raw.githubusercontent.com/rook/rook/$rook_release/deploy/examples"
@@ -23,14 +26,27 @@ kubectl wait --for=jsonpath='{.status.phase}'=Bound objectbucketclaim/medical-ba
 
 medical_access="$(kubectl get secret medical-files -n med-center -o jsonpath='{.data.AWS_ACCESS_KEY_ID}' | base64 --decode)"
 medical_secret="$(kubectl get secret medical-files -n med-center -o jsonpath='{.data.AWS_SECRET_ACCESS_KEY}' | base64 --decode)"
-kubectl create secret generic storage-secrets -n med-center \
-  --from-literal=postgres-username="${STORAGE_DB_USER:-storage}" \
-  --from-literal=postgres-password="${STORAGE_DB_PASSWORD:-storage_dev_password}" \
-  --from-literal=vault-token=dev-storage-root-token \
-  --from-literal=s3-access-key="$medical_access" \
-  --from-literal=s3-secret-key="$medical_secret" \
-  --dry-run=client -o yaml | kubectl apply -f -
+if kubectl get secret vault-dev-secrets -n med-center >/dev/null 2>&1; then
+  vault_token="$(secret_value med-center vault-dev-secrets root-token)"
+elif kubectl get secret storage-secrets -n med-center >/dev/null 2>&1; then
+  vault_token="$(secret_value med-center storage-secrets vault-token)"
+else
+  vault_token="$(openssl rand -hex 32)"
+fi
+storage_password="$(secret_value med-center storage-secrets postgres-password)"
+vault_file="$overlay/secrets/vault.env"
+storage_file="$overlay/secrets/storage.env"
+trap 'cleanup_secret_sources "$vault_file" "$storage_file"' EXIT
 
+write_env_file "$vault_file" root-token "$vault_token"
+write_env_file "$storage_file" \
+  postgres-username storage \
+  postgres-password "$storage_password" \
+  vault-token "$vault_token" \
+  s3-access-key "$medical_access" \
+  s3-secret-key "$medical_secret"
+
+minikube_ip="$(minikube ip)"
 kubectl kustomize "$overlay" \
   | sed "s/__MINIKUBE_IP__/${minikube_ip}/g" \
   | kubectl apply -f -

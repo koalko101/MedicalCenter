@@ -7,16 +7,11 @@ resources:
   - keycloak-public.yaml
 secretGenerator:
   - name: gateway-secrets
-    literals:
-      - postgres-username=gateway
-      - postgres-password=gateway_dev_password
-      - registrar-subject=disabled-until-configured
+    envs:
+      - secrets/gateway.env
   - name: keycloak-secrets
-    literals:
-      - postgres-username=keycloak
-      - postgres-password=dev_keycloak_password
-      - admin-username=admin
-      - admin-password=dev_admin_password
+    envs:
+      - secrets/keycloak.env
 generatorOptions:
   disableNameSuffixHash: true
 patches:

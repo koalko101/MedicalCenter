@@ -5,7 +5,7 @@ resources:
   - ../../base
 secretGenerator:
   - name: grafana-secrets
-    literals:
-      - admin-password=grafana_dev_password
+    envs:
+      - secrets/grafana.env
 generatorOptions:
   disableNameSuffixHash: true

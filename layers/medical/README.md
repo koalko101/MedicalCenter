@@ -39,7 +39,7 @@ encryption, screen lock and restricted local accounts.
 
 Run the app from the repository root with JDK 21 and Maven:
 
-```zsh
+```bash
 export MED_CENTER_API_URL='http://localhost:8084'
 export MED_CENTER_OIDC_ISSUER='http://localhost:8080/realms/clinic'
 export MED_CENTER_OIDC_CLIENT_ID='doctor-desktop'

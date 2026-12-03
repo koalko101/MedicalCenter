@@ -4,6 +4,15 @@ namespace: med-center
 resources:
   - ../../base
   - vault-dev.yaml
+secretGenerator:
+  - name: vault-dev-secrets
+    envs:
+      - secrets/vault.env
+  - name: storage-secrets
+    envs:
+      - secrets/storage.env
+generatorOptions:
+  disableNameSuffixHash: true
 patches:
   - path: storage-patch.yaml
     target:

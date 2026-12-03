@@ -23,7 +23,7 @@ credentials for medical files and backups. The backup deploy script creates
 the age identity outside the repository and its development-only Secret. Start a backup immediately
 instead of waiting for the quarter-hour schedule:
 
-```zsh
+```bash
 kubectl create job -n backup --from=cronjob/medical-backup medical-backup-now
 kubectl logs -n backup -l app=medical-backup --all-containers=true -f
 ```

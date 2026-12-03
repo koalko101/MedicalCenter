@@ -31,13 +31,13 @@ deployed. Do not treat absence of traffic as 100% availability.
 
 Open the panel:
 
-```zsh
+```bash
 kubectl port-forward -n monitoring svc/grafana 3000:3000
 ```
 
 Inspect alert rule evaluations:
 
-```zsh
+```bash
 kubectl port-forward -n monitoring svc/vmalert 8880:8880
 ```
 

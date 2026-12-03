@@ -29,10 +29,15 @@ spec:
       containers:
         - name: vault
           image: hashicorp/vault:1.18
-          args: [server, -dev, -dev-root-token-id=dev-storage-root-token, -dev-listen-address=0.0.0.0:8200]
+          args: [server, -dev, "-dev-root-token-id=$(VAULT_DEV_ROOT_TOKEN)", -dev-listen-address=0.0.0.0:8200]
           env:
             - name: VAULT_ADDR
               value: http://127.0.0.1:8200
+            - name: VAULT_DEV_ROOT_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: vault-dev-secrets
+                  key: root-token
           ports:
             - name: api
               containerPort: 8200

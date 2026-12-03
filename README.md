@@ -1,75 +1,110 @@
 # Med Center
 
-Демонстрационная многослойная система для записи в клинику и ведения электронной
-медицинской карты. Серверные API используют WebFlux и R2DBC; данные карт и файлов
-шифруются отдельно для каждой карты, закрытые ключи хранятся в Vault, а
-зашифрованные файлы — в self-hosted Ceph RGW.
+Платформа для цифрового рабочего процесса клиники: аутентификация пациентов и
+персонала, запись на приём, защищённые медицинские карты, история изменений и
+работа с диагностическими файлами. Архитектура разделяет контур приложений,
+медицинские данные, резервирование и наблюдаемость, чтобы компоненты можно было
+развивать и эксплуатировать независимо.
 
-## Состав
+## Архитектура
 
-- `layers/buffered` — Gateway, Keycloak, PostgreSQL и Valkey.
-- `layers/medical` — регистрация врачей администратором и локальное приложение
-  врача на JavaFX (`trusted-app`).
-- `layers/storage` — API карты, версии, аудит и файлы; PostgreSQL, Vault и Ceph.
-- `layers/backup` — резервные копии PostgreSQL, Vault и Ceph.
-- `layers/monitoring` — VictoriaMetrics, VictoriaLogs, Grafana и SLI/SLO.
-- `deploy/k8s/overlays/production` — публичный Gateway API и TLS-маршруты.
+| Слой | Назначение |
+|---|---|
+| **Buffered** | Reactive Gateway, Keycloak, PostgreSQL и Valkey для регистрации пользователей и записи на приём. |
+| **Medical** | API административного управления врачами и локальное приложение врача для просмотра и изменения назначенных карт. |
+| **Storage** | Reactive API медицинских карт, версий, аудита и файлов; PostgreSQL, Vault и self-hosted Ceph RGW. |
+| **Backup** | Изолированные задания резервирования БД, зашифрованных объектов и ключевого хранилища. |
+| **Monitoring** | VictoriaMetrics, VictoriaLogs, Grafana, SLI/SLO, оповещения и golden signals. |
 
-Подробности отдельных слоёв: [Medical](layers/medical/README.md),
-[Storage](layers/storage/README.md), [Backup](layers/backup/README.md) и
-[Monitoring](layers/monitoring/README.md).
+Серверные API построены на Spring WebFlux и R2DBC. Все SQL-запросы заданы явно.
+Файловый ввод-вывод в Ceph и обращения к Keycloak/Vault выполняются через
+асинхронные клиенты. Desktop-приложение врача — отдельное локальное JavaFX
+приложение для Windows, Linux и macOS.
 
-## Быстрый запуск Minikube
+## Данные и контроль доступа
 
-Нужны Docker, Minikube, `kubectl`, Helm, `age`, Linux и zsh. Рекомендуется не
-менее 6 CPU, 10 GiB RAM и 60 GiB диска. Ceph и Vault в Minikube — одноузловые
-демонстрационные экземпляры; используйте только синтетические данные.
+- Доступ к карте ограничен назначенным врачом; администратор управляет
+  назначением, но не получает обходного доступа к медицинскому содержимому.
+- Записи карты и файлов версионируются. История и аудит append-only; восстановление
+  создаёт новую версию. `If-Match` и блокировка строки карты защищают изменения
+  от гонок и возвращают HTTP 409 при устаревшей версии.
+- Для каждой карты создаётся отдельный ML-KEM-768 ключевой материал; содержимое
+  защищается AES-256-GCM. Закрытые ключи хранятся в Vault KV v2, произвольные
+  файлы — в self-hosted Ceph RGW.
+- Backup шифруется с помощью `age`. Приватный identity ключ хранится вне кластера;
+  его потеря означает невозможность расшифровать архивы.
+- Readiness и liveness endpoints, метрики, логи и алерты подготовлены для
+  Kubernetes. Monitoring доступен только из доверенного административного контура.
 
-Из корня проекта:
+Криптографическая схема и инфраструктурные manifests требуют независимого
+security review перед обработкой реальных медицинских данных.
 
-```zsh
-minikube start --kubernetes-version=v1.36.0 --cpus=6 --memory=10240 --disk-size=60g && minikube addons enable metrics-server
-docker compose --profile backup-build build && for image in buffered-gateway:1.0.0 med-center-keycloak:26.8.1-clinic med-center-doctor-registry-api:1.0.0 med-center-sensitive-data-repository:1.0.0 med-center-backup-agent:1.0.0; do minikube image load "$image"; done
-zsh layers/monitoring/k8s/install-keda.zsh && zsh layers/buffered/k8s/overlays/minikube/deploy.zsh && zsh layers/medical/k8s/overlays/minikube/deploy.zsh && zsh layers/storage/k8s/overlays/minikube/deploy.zsh && kubectl apply -k layers/monitoring/k8s/overlays/minikube && zsh layers/backup/k8s/overlays/minikube/deploy.zsh
+## Локальная среда оценки
+
+Нужны Linux или WSL2, Docker Engine с Compose, Minikube, `kubectl`, Bash,
+OpenSSL, `jq` и `age`.
+Рекомендуемая конфигурация Minikube: 6 CPU, 10 GiB RAM и 60 GiB диска. Скрипт
+собирает образы, устанавливает KEDA и Rook-Ceph RGW, затем разворачивает все слои:
+
+```bash
+bash deploy/minikube.sh
 ```
 
-Portal: `http://$(minikube ip):30080`; Keycloak:
-`http://$(minikube ip):30081`. Для запуска локального приложения врача откройте
-отдельные терминалы:
+По завершении скрипт выводит адреса портала и Keycloak. Приватный ключ backup
+создаётся на рабочей станции в `${XDG_STATE_HOME:-$HOME/.local/state}/med-center/`;
+скопируйте его на отдельный зашифрованный носитель и ограничьте доступ.
 
-```zsh
+Секреты Minikube создаются генераторами Kustomize из временных файлов с правами
+`0600`. Скрипты удаляют эти файлы после применения manifests. Kubernetes Secret
+объекты остаются в кластере: они нужны для перезапуска подов и не могут безопасно
+удаляться после старта приложения. Повторное развёртывание использует уже созданные
+значения, чтобы не рассинхронизировать пароли и persistent volumes.
+
+Для запуска приложения врача откройте терминал с port-forward:
+
+```bash
 kubectl port-forward -n med-center svc/sensitive-data-repository 8084:8080
 ```
 
-```zsh
+Во втором терминале:
+
+```bash
 export MED_CENTER_API_URL=http://localhost:8084
 export MED_CENTER_OIDC_ISSUER="http://$(minikube ip):30081/realms/clinic"
 export MED_CENTER_OIDC_CLIENT_ID=doctor-desktop
 mvn -pl layers/medical/apps/trusted-app -am javafx:run
 ```
 
-Для production замените домены в `deploy/k8s/overlays/production`, настройте
-Gateway API, Envoy Gateway, cert-manager и публичные DNS A/AAAA записи. Перед
-выдачей сертификатов Let's Encrypt проверьте маршрут с ACME staging issuer.
+Minikube разворачивает одноузловой Ceph и Vault в dev-режиме: это среда оценки,
+а не отказоустойчивая инсталляция. Не используйте в ней реальные персональные
+или медицинские данные.
 
-## Передача секретов и ключей
+## Передача и хранение секретов
 
-`.env.example` — шаблон только для локального Docker Compose. Скопируйте его,
-задайте случайные пароли и ограничьте доступ к файлу:
+### Локальный Docker Compose
 
-```zsh
+`.env.example` содержит только шаблон переменных для локальной среды. Создайте
+закрытый файл, замените каждый placeholder уникальным случайным значением и не
+переносите эти значения в общий кластер:
+
+```bash
 cp .env.example .env
 chmod 600 .env
 ```
 
-Не используйте демонстрационные значения Compose в общем или production-кластере.
-Файл `.env` не храните вместе с исходниками, резервными копиями проекта или в
-общей папке; передавайте секреты через утверждённый менеджер секретов.
+Команды `docker compose --profile backup-build build` и `docker compose up -d`
+собирают образы и запускают локальный стек. Для запуска заранее подготовьте Ceph RGW,
+бакет `medical-files` и credentials в `.env`. Compose Vault работает в dev-режиме
+и теряет ключи после перезапуска; его root token и учётные данные из локального
+шаблона не предназначены для production.
 
-Для production предпочтителен внешний secret manager (например, Vault) с
-External Secrets Operator или Secrets Store CSI Driver. В репозитории настроены
-потребители Kubernetes Secrets, но синхронизацию из внешнего secret manager
-нужно настроить для своего кластера. Приложения ожидают такие имена и ключи:
+### Kubernetes и production
+
+Production overlay читает Kubernetes Secrets и не содержит Secret-генераторов с
+учётными данными. Перед установкой подключите корпоративный secret manager,
+например Vault, через External Secrets Operator или Secrets Store CSI Driver.
+Синхронизацию этих объектов с внешним хранилищем необходимо настроить для целевого
+кластера. Требуемые Secret names и ключи:
 
 | Namespace | Secret | Ключи |
 |---|---|---|
@@ -78,38 +113,65 @@ External Secrets Operator или Secrets Store CSI Driver. В репозитор
 | `med-center` | `medical-secrets` | `postgres-username`, `postgres-password` |
 | `med-center` | `doctor-registry-secrets` | `client-secret` |
 | `med-center` | `storage-secrets` | `postgres-username`, `postgres-password`, `vault-token`, `s3-access-key`, `s3-secret-key` |
-| `backup` | `backup-secrets` | `age-recipient`, S3 credentials/endpoints, Vault token/address и учётные данные четырёх БД; см. [Backup](layers/backup/README.md) |
+| `backup` | `backup-secrets` | age recipient, два набора Ceph RGW credentials, endpoints, Vault и учётные данные четырёх БД; см. [Backup](layers/backup/README.md) |
 | `monitoring` | `grafana-secrets` | `admin-password` |
 
-Создайте эти Secrets **до** `kubectl apply -k deploy/k8s/overlays/production`.
-Если внешний secret manager пока не подключён, временно храните отдельный файл
-для каждого namespace вне проекта с правами `0600`. Передавайте его так:
+При временном ручном bootstrap передавайте значения из защищённого файла с
+правами `0600`, расположенного вне репозитория и workspace:
 
-```zsh
+```bash
 kubectl create secret generic gateway-secrets -n med-center \
   --from-env-file=/secure/path/gateway.env
 ```
 
-В файле укажите требуемые пары `key=value` из таблицы. Не передавайте значения
-через `--from-literal`, аргументы shell или открытые YAML-файлы. Удалите временные
-файлы после загрузки в менеджер секретов; Kubernetes Secrets не сохраняйте в
-исходном дереве.
+Файл содержит пары `key=value` с ключами из таблицы. Не помещайте значения в
+аргументы команд, shell history, manifests или CI logs. После передачи удалите
+временный файл. Для production включите encryption at rest через KMS, выдавайте
+минимальный RBAC-доступ и ограничьте сеть до Vault, Ceph и PostgreSQL. Kubernetes
+Secret без encryption at rest — base64-кодирование, не шифрование.
 
-Kubernetes Secret сам по себе — base64-кодирование, а не шифрование. В кластере
-включите encryption at rest через KMS, выдавайте минимальный RBAC-доступ к
-Secrets, ограничьте сеть до Vault и хранилища и включите TLS между компонентами.
-Используйте разные случайные пароли и отдельные Ceph RGW credentials для
-медицинских объектов и резервных копий.
+Используйте разные credentials для каждой БД и отдельные Ceph RGW identities для
+медицинских объектов и backup bucket. Сервисам выдавайте scoped-токены Vault; root
+token используйте только для bootstrap и не передавайте приложению. Backup
+recipient можно хранить в кластере; приватный `age` identity — только офлайн.
+Настройте ротацию, сверку восстановления и порядок аварийного доступа до ввода в
+эксплуатацию.
 
-Закрытые ключи карточек создаются отдельно и хранятся в Vault KV v2; root token
-Vault нельзя передавать приложению или использовать в production. Для приложения
-выдайте отдельный ограниченный token с доступом только к нужным операциям и
-путям ключей. Backup использует age: публичный recipient передаётся в кластер,
-а приватный identity хранится отдельно от кластера, предпочтительно offline,
-например на зашифрованном съёмном носителе. Не помещайте его в образ, Secret
-кластера или резервируемую вместе с данными папку. Проведите пробное восстановление
-с независимой копией identity до загрузки реальных данных.
+## Production-развёртывание
 
-Для production используйте отдельные отказоустойчивые PostgreSQL, Ceph RGW и
-Vault с постоянным хранилищем. Проверьте probes, сетевые политики, ротацию
-секретов и восстановление backup перед подключением пользователей.
+Подготовьте поддерживаемый Kubernetes-кластер, внешний load balancer с доступом
+по TCP 80/443, DNS-записи `portal`, `api` и `auth`, отказоустойчивые PostgreSQL,
+Ceph RGW и Vault. Подключите менеджер секретов, создайте требуемые Secret objects
+и настройте NetworkPolicy, TLS для внутренних соединений и резервирование.
+
+Установите Gateway API, Envoy Gateway и cert-manager закреплённых версий:
+
+```bash
+bash deploy/cluster-prereqs.sh
+```
+
+Скрипт использует [Gateway API](https://gateway-api.sigs.k8s.io/),
+[Envoy Gateway](https://gateway.envoyproxy.io/docs/install/install-helm/) и
+[cert-manager](https://cert-manager.io/docs/installation/helm/). Укажите ваш
+email в `cluster-issuer.yaml`, замените `example.org` во всех файлах
+`deploy/k8s/overlays/production` и задайте внешние адреса PostgreSQL, Ceph и
+Vault в patches слоя Storage. Для первого выпуска сертификата укажите ACME
+staging endpoint `https://acme-staging-v02.api.letsencrypt.org/directory` в
+`cluster-issuer.yaml`, примените overlay и проверьте HTTP-01 challenge. Затем
+верните production endpoint `https://acme-v02.api.letsencrypt.org/directory`.
+
+Разверните платформу и проверьте Gateway, маршруты и сертификат:
+
+```bash
+kubectl apply -k deploy/k8s/overlays/production
+kubectl wait --for=condition=Programmed gateway/med-center-public \
+  -n med-center --timeout=5m
+kubectl get gateway,httproute,certificate,clusterissuer -n med-center
+```
+
+Убедитесь, что сертификат `med-center-public-tls` готов и Keycloak issuer URI
+совпадает с `https://auth.<ваш-домен>/realms/clinic` во всех API.
+
+Для контрактов API, probes, backup/restore и SLI/SLO см. README соответствующих
+слоёв: [Medical](layers/medical/README.md), [Storage](layers/storage/README.md),
+[Backup](layers/backup/README.md) и [Monitoring](layers/monitoring/README.md).

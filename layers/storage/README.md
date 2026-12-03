@@ -54,8 +54,8 @@ in the Storage container while serving a download, then deleted.
 
 ## Local Compose
 
-Build and start with the repository's existing Linux/zsh stack commands. The
-Storage API binds to `127.0.0.1:8084`; Vault binds to local port `8200`.
+Build and start with the root-level Docker Compose instructions. The Storage
+API binds to `127.0.0.1:8084`; Vault binds to local port `8200`.
 Compose connects to Ceph RGW at `CEPH_S3_ENDPOINT` using `S3_ACCESS_KEY` and
 `S3_SECRET_KEY` from `.env`. Copy `.env.example` to `.env` and set credentials
 for a pre-created `medical-files` RGW bucket. The endpoint must be reachable
@@ -94,9 +94,9 @@ Minikube root token is only for local disposable data.
 
 ## Run
 
-```zsh
+```bash
 kubectl apply -k layers/storage/k8s/overlays/cluster
 ```
 
-On Minikube, use `zsh layers/storage/k8s/overlays/minikube/deploy.zsh`. The
+On Minikube, use `bash layers/storage/k8s/overlays/minikube/deploy.sh`. The
 service is `ClusterIP`; the monitoring layer scrapes its Actuator metrics.

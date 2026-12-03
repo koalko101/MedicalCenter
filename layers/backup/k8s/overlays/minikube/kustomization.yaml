@@ -3,6 +3,12 @@ kind: Kustomization
 namespace: backup
 resources:
   - ../../base
+secretGenerator:
+  - name: backup-secrets
+    envs:
+      - secrets/backup.env
+generatorOptions:
+  disableNameSuffixHash: true
 patches:
   - path: vault-snapshot-patch.yaml
   - path: retention-patch.yaml

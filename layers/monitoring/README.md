@@ -8,32 +8,33 @@ data sources provisioned.
 All monitoring Services are `ClusterIP`; there is no Ingress, NodePort, or
 LoadBalancer. A cluster operator can open the admin panel locally with
 `kubectl port-forward -n monitoring svc/grafana 3000:3000`.
-The minikube overlay uses the local Grafana password `grafana_dev_password`;
-replace it before using the overlay outside a local development cluster.
+The minikube overlay generates a random Grafana password. The generated source
+file is removed after Kustomize applies the Secret object.
 
-The stateless gateway, trusted-app, and Storage API use KEDA CPU scaling. KEDA
+The stateless gateway, Doctor Registry API, and Storage API use KEDA CPU scaling. KEDA
 2.22.0 needs Kubernetes Metrics Server and is installed before app overlays with
-`zsh layers/monitoring/k8s/install-keda.zsh`. Each target scales between one and
+`bash layers/monitoring/k8s/install-keda.sh`. Each target scales between one and
 four pods at 70% CPU request utilization; scale-down waits five minutes. Stateful
 databases, Valkey, Keycloak dev mode, Ceph, Vault, and this monitoring stack remain
 single replica until their storage or clustering mode supports safe scaling.
 
 Apply the cluster overlay after installing KEDA and the app layers:
 
-```zsh
-zsh layers/monitoring/k8s/install-keda.zsh
+```bash
+bash layers/monitoring/k8s/install-keda.sh
 kubectl apply -k layers/monitoring/k8s/overlays/cluster
 ```
 
 For a shared cluster, create namespace `monitoring` and Secret `grafana-secrets`
 with key `admin-password` using the cluster's secret manager before applying.
-The minikube overlay generates that Secret for local development.
+The minikube overlay generates that Secret from a temporary env file and removes
+the source file after apply.
 
 ## Probe endpoints
 
 | Workload | Liveness | Readiness |
 | --- | --- | --- |
-| Gateway, trusted-app, Storage API | `GET :8081/actuator/health/liveness` | `GET :8081/actuator/health/readiness` |
+| Gateway, Doctor Registry API, Storage API | `GET :8081/actuator/health/liveness` | `GET :8081/actuator/health/readiness` |
 | Keycloak | `GET :9000/health/live` | `GET :9000/health/ready` |
 | Vault dev | `GET :8200/v1/sys/health?standbyok=true&perfstandbyok=true&sealedcode=200&uninitcode=200` | `GET :8200/v1/sys/health?standbyok=true&perfstandbyok=true` |
 | VictoriaMetrics | `GET :8428/-/healthy` | `GET :8428/-/ready` |
