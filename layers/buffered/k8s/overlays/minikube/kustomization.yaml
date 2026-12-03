@@ -1,0 +1,36 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: med-center
+resources:
+  - ../../base
+secretGenerator:
+  - name: gateway-secrets
+    literals:
+      - postgres-username=gateway
+      - postgres-password=gateway_dev_password
+      - registrar-subject=disabled-until-configured
+  - name: keycloak-secrets
+    literals:
+      - postgres-username=keycloak
+      - postgres-password=dev_keycloak_password
+      - admin-username=admin
+      - admin-password=dev_admin_password
+generatorOptions:
+  disableNameSuffixHash: true
+patches:
+  - path: gateway-patch.yaml
+    target:
+      kind: Deployment
+      name: gateway
+  - path: gateway-service-patch.yaml
+    target:
+      kind: Service
+      name: gateway
+  - path: keycloak-patch.yaml
+    target:
+      kind: Deployment
+      name: keycloak
+  - path: keycloak-service-patch.yaml
+    target:
+      kind: Service
+      name: keycloak

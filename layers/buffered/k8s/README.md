@@ -1,51 +1,60 @@
-# Gateway and Keycloak on minikube
+# Kubernetes deployments
 
-`gateway.yaml` deploys the gateway; `keycloak.yaml` deploys Keycloak. They expect
-PostgreSQL services named `gateway-postgres` and `keycloak-postgres`, plus
-`gateway-valkey`, in the same namespace. The manifests include the application
-Deployments and Services; the database and Valkey workloads are separate.
+Kustomize is split into a shared `base` and two overlays:
 
-Build both app images with Compose and load them into minikube:
+- `overlays/minikube` creates local development Secrets and exposes the gateway
+  on NodePort `30080` and Keycloak on NodePort `30081`.
+- `overlays/cluster` keeps services internal and expects `gateway-secrets` and
+  `keycloak-secrets` to be created by the target cluster's secret manager.
 
-```powershell
+## Start the whole stack in minikube
+
+Run these four commands from the repository root in Linux/zsh:
+
+```zsh
+minikube start
 docker compose -f docker-compose.build.yaml build
-minikube image load buffered-gateway:latest
-minikube image load med-center-keycloak:26.8.1-clinic
+minikube image load buffered-gateway:latest && minikube image load med-center-keycloak:26.8.1-clinic
+zsh layers/buffered/k8s/overlays/minikube/deploy.zsh
 ```
 
-Create credentials and apply the manifests:
+The minikube overlay starts gateway PostgreSQL, Keycloak PostgreSQL, Valkey,
+Keycloak, and gateway. Its development credentials are defined in the overlay;
+replace them before using this setup outside a local development cluster.
 
-```powershell
-kubectl create secret generic gateway-secrets `
-  --from-literal=postgres-username=gateway `
-  --from-literal=postgres-password=<gateway-database-password> `
-  --from-literal=registrar-subject=<keycloak-subject>
-kubectl create secret generic keycloak-secrets `
-  --from-literal=postgres-username=keycloak `
-  --from-literal=postgres-password=<keycloak-database-password> `
-  --from-literal=admin-username=admin `
-  --from-literal=admin-password=<keycloak-admin-password>
-kubectl apply -f layers/buffered/k8s/
+The deploy script sets the Keycloak issuer to the current minikube IP. Gateway
+is available at `http://$(minikube ip):30080`; Keycloak is at
+`http://$(minikube ip):30081`. The imported realm is `clinic`, and the custom
+login theme is included in the Keycloak image. Pods and startup status can be watched
+with:
+
+```zsh
+kubectl -n med-center get pods --watch
 ```
 
-Keycloak issues tokens with issuer `http://keycloak:8080/realms/clinic`. Its
-custom image contains the realm import and Vaadin-like login theme. Gateway
-probes use Actuator `/actuator/health/liveness` and
-`/actuator/health/readiness` on management port 8081. Keycloak probes use its
-management interface on port 9000.
+The deployment uses Actuator liveness/readiness probes for gateway and Keycloak
+health probes on Keycloak's management port. Gateway console logs use Spring
+Boot ECS JSON. Set `APP_SECURITY_CSRF_ENABLED=true` on the gateway Deployment to
+enable CSRF; the local bearer-token API defaults to `false`.
 
-Gateway console logs use Spring Boot's built-in ECS JSON format. Set
-`APP_SECURITY_CSRF_ENABLED=true` in the gateway environment to enable CSRF
-protection; the default is `false` for bearer-token API clients.
+Self-registration in Keycloak grants only `USER`. To enable the one registrar,
+assign the `REGISTRAR` realm role to its Keycloak account and change
+`gateway-secrets` key `registrar-subject` to that account's subject. The gateway
+only grants registrar authority to the configured subject.
 
-## Ticket API
+## Apply to an existing cluster
 
-- `POST /api/v1/tickets` — a `USER` books for their own Keycloak subject.
-- `GET /api/v1/tickets/mine` — a `USER` lists their tickets.
-- `DELETE /api/v1/tickets/{id}` — a `USER` cancels their own ticket.
-- `POST /api/v1/tickets/registrar` — a `REGISTRAR` books for a supplied `patientSubject`.
+Build and publish the app images to a registry reachable by the cluster, then
+set the image names/tags in `base/gateway.yaml` and `base/keycloak.yaml` (or add
+image transformations in the overlay). Create namespace `med-center` and the
+`gateway-secrets` Secret with `postgres-username` and `postgres-password` keys,
+plus the `keycloak-secrets` Secret with those database keys and
+`admin-username`/`admin-password`. Then apply:
 
-Keycloak self-registration grants only `USER`. An administrator assigns
-`REGISTRAR` and sets `REGISTRAR_SUBJECT` to that account's Keycloak subject in
-the gateway configuration. The gateway grants registrar authority only to that
-subject; with no subject configured, registrar access is disabled.
+```zsh
+kubectl apply -k layers/buffered/k8s/overlays/cluster
+```
+
+Both overlays currently deploy the PostgreSQL and Valkey workloads from the
+base, each with a PVC for PostgreSQL data. The cluster overlay does not include
+development Secret values or NodePort exposure.
