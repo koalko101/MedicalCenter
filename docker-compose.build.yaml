@@ -22,3 +22,9 @@ services:
     build:
       context: .
       dockerfile: layers/storage/apps/sensitive-data-repository/Dockerfile
+
+  backup-agent:
+    image: med-center-backup-agent:latest
+    build:
+      context: layers/backup
+      dockerfile: Dockerfile

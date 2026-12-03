@@ -14,10 +14,22 @@ spec:
       labels:
         app: sensitive-data-repository
     spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10003
+        runAsGroup: 10003
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: storage-api
           image: med-center-sensitive-data-repository:latest
           imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
           ports:
             - name: http
               containerPort: 8080
@@ -89,6 +101,13 @@ spec:
               memory: 384Mi
             limits:
               memory: 1Gi
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 6Gi
 ---
 apiVersion: v1
 kind: Service

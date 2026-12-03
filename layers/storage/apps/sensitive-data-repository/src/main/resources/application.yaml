@@ -41,6 +41,10 @@ app:
     bucket: ${S3_BUCKET:medical-files}
 
 management:
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
   server:
     address: 0.0.0.0
     port: ${MANAGEMENT_SERVER_PORT:8081}

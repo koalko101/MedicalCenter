@@ -8,6 +8,7 @@ resources:
   - grafana.yaml
   - vector.yaml
   - kube-state-metrics.yaml
+  - vmalert.yaml
 configMapGenerator:
   - name: vm-scrape-config
     files:
@@ -18,5 +19,14 @@ configMapGenerator:
   - name: grafana-datasources
     files:
       - datasources.yaml
+  - name: vm-alert-rules
+    files:
+      - alert-rules.yaml
+  - name: grafana-dashboard-providers
+    files:
+      - dashboard-providers.yaml
+  - name: grafana-golden-signals
+    files:
+      - golden-signals-dashboard.json
 generatorOptions:
   disableNameSuffixHash: true

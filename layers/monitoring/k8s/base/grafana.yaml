@@ -26,9 +26,11 @@ spec:
     spec:
       securityContext:
         fsGroup: 472
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: grafana
-          image: grafana/grafana:latest
+          image: grafana/grafana:13.3.2
           ports:
             - name: http
               containerPort: 3000
@@ -61,6 +63,21 @@ spec:
               mountPath: /etc/grafana/provisioning/datasources/datasources.yaml
               subPath: datasources.yaml
               readOnly: true
+            - name: dashboard-providers
+              mountPath: /etc/grafana/provisioning/dashboards/dashboard-providers.yaml
+              subPath: dashboard-providers.yaml
+              readOnly: true
+            - name: dashboards
+              mountPath: /etc/grafana/provisioning/dashboards/medical-center-health.json
+              subPath: golden-signals-dashboard.json
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
           resources:
             requests:
               cpu: 100m
@@ -74,6 +91,14 @@ spec:
         - name: datasources
           configMap:
             name: grafana-datasources
+        - name: dashboard-providers
+          configMap:
+            name: grafana-dashboard-providers
+        - name: dashboards
+          configMap:
+            name: grafana-golden-signals
+        - name: tmp
+          emptyDir: {}
 ---
 apiVersion: v1
 kind: Service

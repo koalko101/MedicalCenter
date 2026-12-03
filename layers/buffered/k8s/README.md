@@ -6,7 +6,8 @@ Each layer has a Kustomize base and overlays:
 - `layers/medical/k8s`: trusted-app and its separate PostgreSQL database.
 - `layers/storage/k8s`: encrypted record API, PostgreSQL, S3-compatible file
   storage, and Vault-backed card keys.
-- `layers/monitoring/k8s`: VictoriaMetrics, VictoriaLogs, Vector, kube-state-metrics, and Grafana.
+- `layers/monitoring/k8s`: VictoriaMetrics, VictoriaLogs, Vector, kube-state-metrics, Grafana, and SLI/SLO rules.
+- `layers/backup/k8s`: isolated encrypted database/object backups and production Vault snapshots.
 
 ## Start the full stack
 
@@ -15,8 +16,8 @@ From the repository root in Linux/zsh, run these four commands:
 ```zsh
 minikube start
 docker compose -f docker-compose.build.yaml build
-minikube image load buffered-gateway:latest && minikube image load med-center-keycloak:26.8.1-clinic && minikube image load med-center-trusted-app:latest && minikube image load med-center-sensitive-data-repository:latest
-zsh layers/buffered/k8s/overlays/minikube/deploy.zsh && zsh layers/medical/k8s/overlays/minikube/deploy.zsh && zsh layers/storage/k8s/overlays/minikube/deploy.zsh && kubectl apply -k layers/monitoring/k8s/overlays/minikube
+minikube image load buffered-gateway:latest && minikube image load med-center-keycloak:26.8.1-clinic && minikube image load med-center-trusted-app:latest && minikube image load med-center-sensitive-data-repository:latest && minikube image load med-center-backup-agent:latest
+zsh layers/buffered/k8s/overlays/minikube/deploy.zsh && zsh layers/medical/k8s/overlays/minikube/deploy.zsh && zsh layers/storage/k8s/overlays/minikube/deploy.zsh && kubectl apply -k layers/monitoring/k8s/overlays/minikube && zsh layers/backup/k8s/overlays/minikube/deploy.zsh
 ```
 
 The buffered, medical, and storage overlays derive the minikube node IP and set the
@@ -39,6 +40,10 @@ kubectl port-forward -n monitoring svc/grafana 3000:3000
 Then browse to `http://localhost:3000`. The minikube-only Grafana password is
 `grafana_dev_password`; change it before using the overlay outside local
 development. Its Kubernetes Service is internal and has no external route.
+The dashboard includes traffic, availability, latency, saturation, and backup
+freshness. See [SLI-SLO.md](../../monitoring/SLI-SLO.md) for objectives and
+measurement limits. Backup setup and restore instructions are in
+[the backup layer guide](../../backup/README.md).
 
 ## Other overlays
 
