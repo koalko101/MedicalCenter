@@ -1,0 +1,84 @@
+services:
+
+  buffered-postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${BUFFERED_DB_NAME:-user_data}
+      POSTGRES_USER: ${BUFFERED_DB_USER:-gateway}
+      POSTGRES_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-g4t3w4y_P4$$w0rd}
+    volumes:
+      - buffered-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${BUFFERED_DB_USER:-gateway} -d ${BUFFERED_DB_NAME:-user_data}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  buffered-valkey:
+    image: valkey/valkey:8-alpine
+    restart: unless-stopped
+    command: ["valkey-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  gateway:
+    build:
+      context: ./buffered
+      dockerfile: ./layers/buffered/apps/gateway/Dockerfile
+    image: buffered-gateway:latest
+    container_name: buffered-gateway
+    restart: unless-stopped
+    environment:
+      KEYCLOAK_ISSUER_URI: http://localhost:8080/realms/clinic
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/clinic/protocol/openid-connect/certs
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/actuator/health/readiness"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    depends_on:
+      buffered-postgres:
+        condition: service_healthy
+      buffered-valkey:
+        condition: service_healthy
+
+
+  keycloak-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-dev_keycloak_password}
+    volumes:
+      - keycloak-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U keycloak -d keycloak"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.1
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL_HOST: keycloak-db
+      KC_DB_URL_DATABASE: keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-dev_keycloak_password}
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-dev_admin_password}
+      KC_HOSTNAME: http://localhost:8080
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./layers/buffered/apps/keycloak/realm-clinic.json:/opt/keycloak/data/import/clinic-realm.json:ro
+    depends_on:
+      keycloak-db:
+        condition: service_healthy
+
+volumes:
+  keycloak-db-data:
