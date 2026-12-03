@@ -38,6 +38,8 @@ public class SecurityConfig {
                 })
                 .authorizeExchange(exchanges -> exchanges
                         .pathMatchers("/actuator/health/**", "/v3/api-docs/**", "/swagger-ui/**").permitAll()
+                        .pathMatchers(HttpMethod.GET, "/", "/index.html", "/assets/**",
+                                "/api/v1/public/doctors", "/api/v1/public/doctors/**", "/doctors/**").permitAll()
                         .pathMatchers("/api/v1/tickets/registrar/**").hasRole("REGISTRAR")
                         .pathMatchers("/api/v1/tickets/**").hasRole("USER")
                         .anyExchange().authenticated())

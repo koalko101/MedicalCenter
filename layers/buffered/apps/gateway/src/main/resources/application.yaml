@@ -27,6 +27,8 @@ spring:
           audiences: clinic-gateway
 
 app:
+  doctor-registry:
+    base-url: ${DOCTOR_REGISTRY_BASE_URL:http://localhost:8080}
   security:
     csrf-enabled: ${APP_SECURITY_CSRF_ENABLED:false}
     # Fail closed until an administrator assigns the single registrar account.

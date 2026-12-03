@@ -31,6 +31,7 @@ public class SecurityConfig {
 
         return http.authorizeExchange(auth -> auth
                         .pathMatchers("/actuator/health/**", "/actuator/prometheus").permitAll()
+                        .pathMatchers(HttpMethod.GET, "/api/v1/doctors").permitAll()
                         .pathMatchers(HttpMethod.POST, "/api/v1/doctors").hasRole("MEDICAL_ADMIN")
                         .anyExchange().denyAll())
                 .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(roleConverter)))

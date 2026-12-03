@@ -52,6 +52,8 @@ spec:
                   key: postgres-password
             - name: VALKEY_HOST
               value: gateway-valkey
+            - name: DOCTOR_REGISTRY_BASE_URL
+              value: http://doctor-registry-api:8080
             - name: KEYCLOAK_ISSUER_URI
               value: http://keycloak:8080/realms/clinic
             - name: KEYCLOAK_JWK_SET_URI
