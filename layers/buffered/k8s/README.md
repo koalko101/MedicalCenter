@@ -15,7 +15,7 @@ From the repository root in Linux/zsh, run these four commands:
 
 ```zsh
 minikube start
-docker compose -f docker-compose.build.yaml build
+docker compose --profile backup-build build
 minikube image load buffered-gateway:latest && minikube image load med-center-keycloak:26.8.1-clinic && minikube image load med-center-trusted-app:latest && minikube image load med-center-sensitive-data-repository:latest && minikube image load med-center-backup-agent:latest
 zsh layers/buffered/k8s/overlays/minikube/deploy.zsh && zsh layers/medical/k8s/overlays/minikube/deploy.zsh && zsh layers/storage/k8s/overlays/minikube/deploy.zsh && kubectl apply -k layers/monitoring/k8s/overlays/minikube && zsh layers/backup/k8s/overlays/minikube/deploy.zsh
 ```

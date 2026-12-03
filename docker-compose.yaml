@@ -123,7 +123,10 @@ services:
       retries: 20
 
   keycloak:
-    image: quay.io/keycloak/keycloak:26.8.1
+    image: med-center-keycloak:26.8.1-clinic
+    build:
+      context: layers/buffered/apps/keycloak
+      dockerfile: Dockerfile
     command: ["start-dev", "--import-realm"]
     environment:
       KC_DB: postgres
@@ -211,6 +214,13 @@ services:
         condition: service_healthy
       keycloak:
         condition: service_started
+
+  backup-agent:
+    image: med-center-backup-agent:latest
+    profiles: [backup-build]
+    build:
+      context: layers/backup
+      dockerfile: Dockerfile
 
 volumes:
   buffered-db-data:
