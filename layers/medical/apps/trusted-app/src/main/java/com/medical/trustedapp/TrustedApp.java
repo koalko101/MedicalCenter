@@ -3,8 +3,12 @@ package com.medical.trustedapp;
 import java.io.IOException;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.UUID;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -23,10 +27,10 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.ProgressIndicator;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
-import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToolBar;
 import javafx.scene.layout.BorderPane;
@@ -39,6 +43,8 @@ import javafx.stage.Stage;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.node.ArrayNode;
 
 public final class TrustedApp extends Application {
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd MMM yyyy В· HH:mm")
@@ -49,9 +55,10 @@ public final class TrustedApp extends Application {
     private final OidcLogin oidc = new OidcLogin(env("MED_CENTER_OIDC_ISSUER", "http://localhost:8080/realms/clinic"),
             env("MED_CENTER_OIDC_CLIENT_ID", "doctor-desktop"));
     private final ListView<JsonNode> cards = new ListView<>();
-    private final TextArea recordEditor = new TextArea();
+    private final VBox recordContent = new VBox(14);
+    private final Map<String, TextField> editFields = new LinkedHashMap<>();
     private final ListView<JsonNode> versions = new ListView<>();
-    private final TextArea versionPreview = new TextArea();
+    private final VBox versionPreview = new VBox(10);
     private final ListView<JsonNode> audit = new ListView<>();
     private final ListView<JsonNode> files = new ListView<>();
     private final Label status = new Label("Войдите, чтобы открыть рабочее пространство");
@@ -59,26 +66,28 @@ public final class TrustedApp extends Application {
     private UUID patientId;
     private int currentEhrVersion;
     private JsonNode currentRecord;
+    private boolean editingRecord;
     private Stage stage;
 
     @Override
     public void start(Stage primaryStage) {
         stage = primaryStage;
-        stage.setTitle("Med Center · Кабинет врача");
+        stage.setTitle("Медицинский центр · Кабинет врача");
         stage.setMinWidth(980);
         stage.setMinHeight(680);
         showSignIn();
         stage.show();
+
     }
 
     private void showSignIn() {
-        Label mark = new Label("MC");
+        Label mark = new Label("МЦ");
         mark.getStyleClass().add("brand-mark");
         Label title = new Label("Рабочее место врача");
         title.getStyleClass().add("hero-title");
         Label subtitle = new Label("Карты, история и документы пациентов — в одном безопасном окне.");
         subtitle.getStyleClass().add("muted");
-        Button signIn = new Button("Войти через Keycloak");
+        Button signIn = new Button("Войти в систему");
         signIn.getStyleClass().add("primary-button");
         ProgressIndicator progress = new ProgressIndicator();
         progress.setVisible(false);
@@ -110,7 +119,7 @@ public final class TrustedApp extends Application {
     }
 
     private void showWorkspace() {
-        Label brand = new Label("Med Center");
+        Label brand = new Label("Медицинский центр");
         brand.getStyleClass().add("brand-title");
         Label role = new Label("Рабочее место врача");
         role.getStyleClass().add("muted");
@@ -132,9 +141,11 @@ public final class TrustedApp extends Application {
             @Override protected void updateItem(JsonNode item, boolean empty) {
                 super.updateItem(item, empty);
                 if (empty || item == null) { setText(null); setGraphic(null); return; }
-                setText("Пациент\n" + item.path("patientId").asText() + "\nВерсия "
+                Label cardLabel = new Label(item.path("displayName").asText("Карта пациента") + "\nВерсия "
                         + item.path("currentEhrVersion").asInt());
-                setGraphic(null);
+                cardLabel.setWrapText(true);
+                setText(null);
+                setGraphic(cardLabel);
             }
         });
         cards.getSelectionModel().selectedItemProperty().addListener((observable, oldValue, value) -> {
@@ -153,6 +164,7 @@ public final class TrustedApp extends Application {
         VBox content = new VBox(10, selectedCard, tabs, status);
         content.setPadding(new Insets(22));
         selectedCard.getStyleClass().add("section-title");
+        selectedCard.getStyleClass().add("selection-banner");
         status.getStyleClass().add("status-line");
         VBox.setVgrow(tabs, Priority.ALWAYS);
         SplitPane split = new SplitPane(side, content);
@@ -162,17 +174,192 @@ public final class TrustedApp extends Application {
     }
 
     private Tab recordTab() {
-        recordEditor.setPromptText("Данные медицинской карты в формате JSON");
-        recordEditor.setWrapText(false);
-        Button save = primary("Сохранить новую версию");
-        Button reload = new Button("Загрузить текущую версию");
+        Button edit = primary("Изменить сведения");
+        Button save = primary("Сохранить изменения");
+        Button cancel = new Button("Отмена");
+        Button reload = new Button("Обновить карточку");
+        edit.setOnAction(event -> { editingRecord = true; renderRecord(); });
         save.setOnAction(event -> saveRecord());
+        cancel.setOnAction(event -> { editingRecord = false; renderRecord(); });
         reload.setOnAction(event -> loadRecord());
-        HBox actions = new HBox(10, save, reload);
-        VBox pane = new VBox(12, hint("Изменения создают неизменяемую версию и запись аудита."), recordEditor, actions);
+        HBox actions = new HBox(10, edit, save, cancel, reload);
+        ScrollPane scroll = new ScrollPane(recordContent);
+        scroll.setFitToWidth(true);
+        scroll.getStyleClass().add("record-scroll");
+        VBox pane = new VBox(12, hint("Изменения сохраняются отдельной версией; предыдущие записи доступны в истории."), scroll, actions);
         pane.setPadding(new Insets(16));
-        VBox.setVgrow(recordEditor, Priority.ALWAYS);
+        VBox.setVgrow(scroll, Priority.ALWAYS);
         return new Tab("Карта", pane);
+    }
+
+    private void renderRecord() {
+        recordContent.getChildren().clear();
+        editFields.clear();
+        if (currentRecord == null) {
+            recordContent.getChildren().add(hint("Выберите карту в списке слева."));
+            return;
+        }
+        addSection("Основные сведения", currentRecord.path("personalData"), "personalData");
+        addSection("Сводка и посещения", currentRecord.path("summary"), "summary");
+        addSection("Медицинские сведения", currentRecord.path("medicalData"), "medicalData");
+        addSection("Диагнозы и наблюдения", currentRecord, "clinical");
+    }
+
+    private void addSection(String title, JsonNode node, String path) {
+        VBox section = new VBox(8);
+        section.getStyleClass().add("record-section");
+        Label heading = new Label(title);
+        heading.getStyleClass().add("record-section-title");
+        section.getChildren().add(heading);
+        if (path.equals("clinical")) {
+            for (String field : new String[]{"finalDiagnoses", "vaccinations", "laboratoryStudies", "imagingStudies",
+                    "functionalStudies", "surgicalInterventions", "emergencyMedicalCases", "dispensaryObservations",
+                    "temporaryDisabilities", "disabilityAssessments", "registryMemberships", "consents", "sourceDocuments"}) {
+                addNode(section, currentRecord.path(field), field, field);
+            }
+        } else {
+            addNode(section, node, path, "");
+        }
+        if (section.getChildren().size() > 1) recordContent.getChildren().add(section);
+    }
+
+    private void addNode(VBox parent, JsonNode node, String path, String label) {
+        if (node == null || node.isNull() || node.isMissingNode()) return;
+        if (technicalField(label)) return;
+        if (node.isObject()) {
+            node.properties().forEach(entry -> addNode(parent, entry.getValue(), path + "." + entry.getKey(), entry.getKey()));
+        } else if (node.isArray()) {
+            if (node.isEmpty()) return;
+            Label group = new Label(label(label));
+            group.getStyleClass().add("record-group-title");
+            parent.getChildren().add(group);
+            for (int i = 0; i < node.size(); i++) {
+                VBox item = new VBox(6);
+                item.getStyleClass().add("record-item");
+                addNode(item, node.get(i), path + "." + i, "");
+                if (!item.getChildren().isEmpty()) parent.getChildren().add(item);
+            }
+        } else {
+            HBox row = new HBox(12);
+            row.getStyleClass().add("record-row");
+            Label name = new Label(label(label));
+            name.getStyleClass().add("record-field-name");
+            name.setMinWidth(170);
+            if (editingRecord) {
+                TextField value = new TextField(displayValue(label, node));
+                value.getStyleClass().add("record-input");
+                HBox.setHgrow(value, Priority.ALWAYS);
+                editFields.put(path, value);
+                row.getChildren().addAll(name, value);
+            } else {
+                Label value = new Label(displayValue(label, node));
+                value.setWrapText(true);
+                value.getStyleClass().add("record-field-value");
+                HBox.setHgrow(value, Priority.ALWAYS);
+                row.getChildren().addAll(name, value);
+            }
+            parent.getChildren().add(row);
+        }
+    }
+
+    private String displayValue(String field, JsonNode value) {
+        if (value.isBoolean()) return value.asBoolean() ? "Да" : "Нет";
+        String text = value.asText();
+        if (field.equals("sex")) return switch (text) { case "MALE" -> "Мужской"; case "FEMALE" -> "Женский"; default -> text; };
+        try {
+            if (text.matches("\\d{4}-\\d{2}-\\d{2}T.*"))
+                return LocalDateTime.parse(text).format(DateTimeFormatter.ofPattern("d MMMM yyyy · HH:mm", java.util.Locale.forLanguageTag("ru")));
+            if (text.matches("\\d{4}-\\d{2}-\\d{2}"))
+                return LocalDate.parse(text).format(DateTimeFormatter.ofPattern("d MMMM yyyy", java.util.Locale.forLanguageTag("ru")));
+        } catch (Exception ignored) { }
+        return text;
+    }
+
+    private boolean technicalField(String field) {
+        return field.equals("patientId") || field.equals("encounterId") || field.equals("id")
+                || field.equals("documentId") || field.equals("signerId") || field.equals("userId")
+                || field.equals("objectId") || field.equals("storageKey") || field.equals("checksumSha256")
+                || field.equals("signatureValue");
+    }
+
+    private String label(String key) {
+        return switch (key) {
+            case "familyName" -> "Фамилия"; case "givenName" -> "Имя"; case "patronymic" -> "Отчество";
+            case "dateOfBirth" -> "Дата рождения"; case "ageYears" -> "Возраст"; case "sex" -> "Пол";
+            case "identificationNumber" -> "Идентификационный номер"; case "currentObservationStatus" -> "Статус наблюдения";
+            case "currentCareStatus" -> "План оказания помощи"; case "encounters" -> "Посещения";
+            case "startedAt" -> "Начало приёма"; case "completedAt" -> "Окончание приёма";
+            case "organizationName" -> "Медицинская организация"; case "reason" -> "Цель обращения"; case "outcome" -> "Результат";
+            case "familyHistory" -> "Семейный анамнез"; case "lifeHistory" -> "Образ жизни";
+            case "allergicHistoryAndDrugIntolerance" -> "Аллергии и непереносимость";
+            case "measurements" -> "Показатели осмотра"; case "measuredAt" -> "Дата измерения";
+            case "heightCm" -> "Рост, см"; case "weightKg" -> "Масса, кг"; case "temperatureC" -> "Температура, °C";
+            case "systolicPressure" -> "Давление верхнее"; case "diastolicPressure" -> "Давление нижнее";
+            case "pulsePerMinute" -> "Пульс, уд/мин"; case "notes" -> "Примечание";
+            case "finalDiagnoses" -> "Диагнозы"; case "vaccinations" -> "Вакцинации";
+            case "laboratoryStudies" -> "Лабораторные исследования"; case "imagingStudies" -> "Инструментальные исследования";
+            case "functionalStudies" -> "Функциональные исследования"; case "surgicalInterventions" -> "Операции";
+            case "emergencyMedicalCases" -> "Неотложная помощь"; case "dispensaryObservations" -> "Диспансерное наблюдение";
+            case "temporaryDisabilities" -> "Нетрудоспособность"; case "disabilityAssessments" -> "Оценка инвалидности";
+            case "registryMemberships" -> "Регистры"; case "consents" -> "Согласия";
+            case "sourceDocuments" -> "Документы";
+            case "updatedAt" -> "Обновлено"; case "name" -> "ФИО"; case "position" -> "Должность"; case "specialty" -> "Специальность";
+            case "familyStatus" -> "Состав семьи"; case "conditions" -> "Заболевания в семье";
+            case "relative" -> "Родственник"; case "condition" -> "Состояние"; case "hereditary" -> "Наследственный фактор";
+            case "riskFactors" -> "Факторы риска"; case "otherInformation" -> "Дополнительная информация";
+            case "constitutionalFeatures" -> "Особенности организма"; case "livingConditions" -> "Условия проживания";
+            case "employmentHistory" -> "Трудовая деятельность"; case "allergenOrMedicine" -> "Аллерген или препарат";
+            case "reactionCause" -> "Причина реакции"; case "clinicalManifestations" -> "Проявления"; case "registeredAt" -> "Дата регистрации";
+            case "bloodGroup" -> "Группа крови"; case "rhFactor" -> "Резус-фактор"; case "transfusions" -> "Переливания";
+            case "bloodOrComponent" -> "Компонент крови"; case "menstrualHistory" -> "Менструальный анамнез";
+            case "pregnancies" -> "Беременности"; case "firstMenstruationAt" -> "Начало менструаций";
+            case "establishmentAndCycle" -> "Менструальный цикл"; case "durationDays" -> "Продолжительность, дней";
+            case "intensity" -> "Интенсивность"; case "painfulness" -> "Болезненность"; case "lastMenstruationAt" -> "Последняя менструация";
+            case "menopauseStartedAt" -> "Начало менопаузы"; case "menopauseCourse" -> "Течение менопаузы";
+            case "bodyTemperatureCelsius" -> "Температура, °C"; case "otherMeasurements" -> "Другие показатели";
+            case "systolicBloodPressure" -> "Давление верхнее"; case "diastolicBloodPressure" -> "Давление нижнее";
+            case "identityDocuments" -> "Документы, удостоверяющие личность"; case "documentType" -> "Тип документа";
+            case "series" -> "Серия"; case "number" -> "Номер"; case "issuingAuthority" -> "Кем выдан";
+            case "issuedAt" -> "Дата выдачи"; case "validUntil" -> "Действителен до"; case "addresses" -> "Адреса";
+            case "country" -> "Страна"; case "region" -> "Область"; case "district" -> "Район"; case "locality" -> "Населённый пункт";
+            case "street" -> "Улица"; case "house" -> "Дом"; case "building" -> "Корпус"; case "apartment" -> "Квартира";
+            case "contacts" -> "Контакты"; case "type" -> "Тип"; case "value" -> "Значение"; case "preferred" -> "Основной контакт";
+            case "insuranceContract" -> "Страховой полис"; case "insurer" -> "Страховая организация"; case "contractNumber" -> "Номер договора";
+            case "validFrom" -> "Действует с"; case "representatives" -> "Представители"; case "relationship" -> "Степень родства";
+            case "authorityBasis" -> "Основание полномочий"; case "diagnosisName" -> "Диагноз"; case "diagnosisCode" -> "Код диагноза";
+            case "diagnosedAt" -> "Дата установления"; case "complications" -> "Осложнения"; case "visitFrequency" -> "Частота посещений";
+            case "examinationResults" -> "Результаты обследований"; case "studyName" -> "Исследование"; case "performedAt" -> "Дата проведения";
+            case "results" -> "Результаты"; case "conclusion" -> "Заключение"; case "analyte" -> "Показатель";
+            case "unit" -> "Единица измерения"; case "referenceRange" -> "Референсный интервал"; case "interpretation" -> "Интерпретация";
+            case "modality" -> "Метод исследования"; case "imageFiles", "graphicFiles" -> "Файлы исследования";
+            case "vaccineName" -> "Вакцина"; case "diseaseTarget" -> "Для профилактики"; case "administeredAt" -> "Дата вакцинации";
+            case "dose" -> "Доза"; case "medicalWorkerName" -> "Медицинский работник"; case "emergencyReason" -> "Причина обращения";
+            case "careProvided" -> "Оказанная помощь"; case "ambulanceOrganization" -> "Служба скорой помощи";
+            case "interventionName" -> "Вмешательство"; case "surgeonName" -> "Хирург"; case "diagnosis" -> "Диагноз";
+            case "healthGroup" -> "Группа здоровья"; case "takenUnderObservationAt" -> "Дата постановки на учёт";
+            case "lastExaminationAt" -> "Последнее обследование"; case "nextExaminationAt" -> "Следующее обследование";
+            case "removedAt" -> "Дата снятия с учёта"; case "removalReason" -> "Причина снятия";
+            case "individualPlan" -> "План наблюдения"; case "effectivenessNotes" -> "Оценка эффективности";
+            case "commissionName" -> "Комиссия"; case "assessmentResult" -> "Результат оценки"; case "disabilityGroup" -> "Группа инвалидности";
+            case "recommendations" -> "Рекомендации"; case "registryCode" -> "Код регистра"; case "registryName" -> "Название регистра";
+            case "includedAt" -> "Дата включения"; case "excludedAt" -> "Дата исключения"; case "changeDescription" -> "Причина изменения";
+            case "subjectName" -> "Субъект согласия"; case "legalRepresentativeName" -> "Законный представитель";
+            case "purpose" -> "Цель"; case "providedAt" -> "Дата предоставления"; case "withdrawnAt" -> "Дата отзыва";
+            case "status" -> "Статус"; case "informationProvided" -> "Предоставленная информация"; case "sourceDocument" -> "Документ-основание";
+            case "fileName" -> "Имя файла"; case "mediaType" -> "Формат файла"; case "sizeBytes" -> "Размер файла, байт";
+            case "prescriber" -> "Назначивший специалист"; case "medicineOrDeviceName" -> "Препарат или изделие";
+            case "dosageForm" -> "Форма выпуска"; case "frequency" -> "Частота приёма"; case "duration" -> "Продолжительность";
+            case "internationalNonproprietaryName" -> "Международное название"; case "groupName" -> "Группа препарата";
+            case "prescriptionSeries" -> "Серия рецепта"; case "prescriptionNumber" -> "Номер рецепта"; case "prescribedAt" -> "Дата назначения";
+            case "dispensedAt" -> "Дата отпуска"; case "dispensedCost" -> "Стоимость отпуска"; case "medicalDeviceName" -> "Медицинское изделие";
+            case "appointments" -> "Назначения"; case "activity" -> "Мероприятие"; case "plannedAt" -> "Запланировано";
+            case "completionNote" -> "Отметка о выполнении"; case "quantity" -> "Количество"; case "dosage" -> "Дозировка";
+            case "signerName" -> "Подписант"; case "signerRole" -> "Роль подписанта"; case "certificateSerialNumber" -> "Сертификат подписи";
+            case "signedAt" -> "Дата подписания"; case "owner" -> "Владелец документа"; case "title" -> "Название документа";
+            case "createdAt" -> "Создано"; case "registrationNumber" -> "Регистрационный номер"; case "address" -> "Адрес";
+            case "phone" -> "Телефон"; case "headName" -> "Руководитель"; case "headPosition" -> "Должность руководителя";
+            default -> "Дополнительные сведения";
+        };
     }
 
     private Tab historyTab() {
@@ -181,18 +368,19 @@ public final class TrustedApp extends Application {
             @Override protected void updateItem(JsonNode item, boolean empty) {
                 super.updateItem(item, empty);
                 if (empty || item == null) { setText(null); return; }
-                setText("Версия " + item.path("version").asInt() + " В· " + item.path("actorSubject").asText()
+                Label row = new Label("Версия " + item.path("version").asInt() + " · " + actor(item.path("actorSubject").asText())
                         + "\n" + date(item.path("changedAt").asText()) + "\n" + item.path("changeSummary").asText());
+                row.setWrapText(true);
+                setText(null);
+                setGraphic(row);
             }
         });
         versions.getSelectionModel().selectedItemProperty().addListener((obs, oldValue, value) -> {
             if (value != null && patientId != null) loadVersion(value.path("version").asInt());
         });
-        versionPreview.setEditable(false);
-        versionPreview.setWrapText(false);
         Button restore = new Button("Восстановить выбранную версию");
         restore.setOnAction(event -> restoreVersion());
-        SplitPane split = new SplitPane(versions, new VBox(10, sectionLabel("ПРЕДПРОСМОТР ВЕРСИИ"), versionPreview, restore));
+        SplitPane split = new SplitPane(versions, new VBox(10, sectionLabel("СВЕДЕНИЯ О ВЕРСИИ"), versionPreview, restore));
         split.setDividerPositions(0.35);
         VBox.setVgrow(versionPreview, Priority.ALWAYS);
         return new Tab("История", split);
@@ -203,9 +391,16 @@ public final class TrustedApp extends Application {
             @Override protected void updateItem(JsonNode item, boolean empty) {
                 super.updateItem(item, empty);
                 if (empty || item == null) { setText(null); return; }
-                setText(item.path("action").asText() + " В· " + item.path("resourceType").asText()
-                        + " В· " + item.path("actorSubject").asText() + "\n"
-                        + date(item.path("occurredAt").asText()) + " · версия " + item.path("version").asText());
+                String action = switch (item.path("action").asText()) {
+                    case "CREATE" -> "Создана запись"; case "UPDATE" -> "Изменена запись";
+                    case "RESTORE" -> "Восстановлена версия"; case "DELETE" -> "Удалён документ";
+                    default -> "Изменение карты";
+                };
+                Label row = new Label(action + "\n" + date(item.path("occurredAt").asText()) + " · "
+                        + actor(item.path("actorSubject").asText()) + " · версия " + item.path("version").asText());
+                row.setWrapText(true);
+                setText(null);
+                setGraphic(row);
             }
         });
         return new Tab("Журнал действий", audit);
@@ -217,7 +412,7 @@ public final class TrustedApp extends Application {
             @Override protected void updateItem(JsonNode item, boolean empty) {
                 super.updateItem(item, empty);
                 if (empty || item == null) { setText(null); return; }
-                setText("Файл " + item.path("fileId").asText() + " · версия " + item.path("version").asInt()
+                setText("Документ · версия " + item.path("version").asInt()
                         + (item.path("deleted").asBoolean() ? " · удалён" : ""));
             }
         });
@@ -233,20 +428,37 @@ public final class TrustedApp extends Application {
         VBox pane = new VBox(12, hint("Файлы шифруются до отправки в объектное хранилище."), files, actions);
         pane.setPadding(new Insets(16));
         VBox.setVgrow(files, Priority.ALWAYS);
-        return new Tab("Файлы", pane);
+        return new Tab("Документы", pane);
     }
 
     private void refreshCards() {
         run("Загружаю карты…", () -> {
             JsonNode result = api.get("/api/v1/cards");
-            Platform.runLater(() -> cards.getItems().setAll(FXCollections.observableArrayList(result)));
+            var enriched = FXCollections.<JsonNode>observableArrayList();
+            for (JsonNode card : result) {
+                var display = card.deepCopy();
+                try {
+                    JsonNode record = api.get("/api/v1/cards/" + card.path("patientId").asText() + "/ehr");
+                    JsonNode name = record.path("personalData").path("name");
+                    String fullName = String.join(" ", name.path("familyName").asText(""),
+                            name.path("givenName").asText(""), name.path("patronymic").asText("")).trim();
+                    if (!fullName.isBlank()) ((ObjectNode) display).put("displayName", fullName);
+                } catch (Exception ignored) {
+                    ((ObjectNode) display).put("displayName", "Карта пациента");
+                }
+                enriched.add(display);
+            }
+            Platform.runLater(() -> {
+                cards.getItems().setAll(enriched);
+                if (!cards.getItems().isEmpty()) cards.getSelectionModel().selectFirst();
+            });
         });
     }
 
     private void selectCard(JsonNode selected) {
         patientId = UUID.fromString(selected.path("patientId").asText());
         currentEhrVersion = selected.path("currentEhrVersion").asInt();
-        selectedCard.setText("Карта пациента · " + patientId);
+        selectedCard.setText(selected.path("displayName").asText("Карта пациента") + " · версия " + currentEhrVersion);
         loadRecord();
         refreshHistory();
         refreshAudit();
@@ -272,22 +484,48 @@ public final class TrustedApp extends Application {
         if (patientId == null) return;
         UUID selected = patientId;
         int expectedVersion = currentEhrVersion;
-        String text = recordEditor.getText();
-        run("Сохраняю новую версию…", () -> {
-            JsonNode body = json.readTree(text);
+        JsonNode body = currentRecord.deepCopy();
+        editFields.forEach((path, field) -> setValue(body, path, field.getText()));
+        run("Сохраняю изменения…", () -> {
             JsonNode saved = api.putVersioned("/api/v1/cards/" + selected + "/ehr", body, expectedVersion);
             int savedVersion = saved.path("version").asInt(expectedVersion + 1);
             Platform.runLater(() -> {
                 if (selected.equals(patientId)) {
                     currentEhrVersion = savedVersion;
-                    selectedCard.setText("Карточка пациента · " + selected + " · версия " + currentEhrVersion);
+                    currentRecord = body;
+                    editingRecord = false;
+                    renderRecord();
+                    selectedCard.setText("Карта пациента · версия " + currentEhrVersion);
                 }
             });
-            currentRecord = body;
-            Platform.runLater(() -> status.setText("Сохранена версия " + saved.path("version").asInt()));
+            Platform.runLater(() -> status.setText("Изменения сохранены · версия " + saved.path("version").asInt()));
             refreshHistory();
             refreshAudit();
         });
+    }
+
+    private void setValue(JsonNode root, String path, String value) {
+        String[] parts = path.split("\\.");
+        JsonNode parent = root;
+        for (int i = 0; i < parts.length - 1; i++) {
+            String part = parts[i];
+            parent = parent.isArray() ? parent.get(Integer.parseInt(part)) : parent.get(part);
+            if (parent == null) return;
+        }
+        String leaf = parts[parts.length - 1];
+        JsonNode previous = parent.isArray() ? parent.get(Integer.parseInt(leaf)) : parent.get(leaf);
+        JsonNode replacement = previous != null && previous.isNumber()
+                ? numberNode(previous, value) : previous != null && previous.isBoolean()
+                ? json.createObjectNode().put("value", Boolean.parseBoolean(value)).get("value")
+                : json.createObjectNode().put("value", value).get("value");
+        if (parent instanceof ObjectNode object) object.set(leaf, replacement);
+        else if (parent instanceof ArrayNode array) array.set(Integer.parseInt(leaf), replacement);
+    }
+
+    private JsonNode numberNode(JsonNode previous, String value) {
+        var node = json.createObjectNode();
+        if (previous.isFloatingPointNumber()) return node.put("value", Double.parseDouble(value)).get("value");
+        return node.put("value", Long.parseLong(value)).get("value");
     }
 
     private void refreshHistory() {
@@ -300,16 +538,12 @@ public final class TrustedApp extends Application {
     }
 
     private void loadVersion(int version) {
-        UUID selected = patientId;
-        run("Загружаю версию " + version + "вЂ¦", () -> {
-            JsonNode value = api.get("/api/v1/cards/" + selected + "/ehr/versions/" + version);
-            JsonNode previous = version > 1
-                    ? api.get("/api/v1/cards/" + selected + "/ehr/versions/" + (version - 1)) : emptyRecord(selected);
-            StringBuilder diff = new StringBuilder("--- version ").append(Math.max(0, version - 1))
-                    .append("\n+++ version ").append(version).append("\n\n");
-            appendDiff(previous, value, "", diff);
-            Platform.runLater(() -> versionPreview.setText(diff.toString()));
-        });
+        JsonNode value = versions.getItems().stream().filter(row -> row.path("version").asInt() == version)
+                .findFirst().orElse(null);
+        if (value == null) return;
+        versionPreview.getChildren().setAll(detail("Автор", actor(value.path("actorSubject").asText())),
+                detail("Дата", date(value.path("changedAt").asText())),
+                detail("Изменения", value.path("changeSummary").asText("Сведения обновлены")));
     }
 
     private void restoreVersion() {
@@ -407,16 +641,16 @@ public final class TrustedApp extends Application {
                         + (row.path("deleted").asBoolean() ? " · удалена" : ""));
             }
         });
-        Button downloadVersion = new Button("Download selected version");
+        Button downloadVersion = new Button("Скачать выбранную версию");
         downloadVersion.setOnAction(event -> {
             JsonNode selected = list.getSelectionModel().getSelectedItem();
             if (selected == null || selected.path("deleted").asBoolean()) return;
             FileChooser chooser = new FileChooser();
-            chooser.setTitle("Save file version");
+            chooser.setTitle("Сохранить версию документа");
             var destination = chooser.showSaveDialog(stage);
             if (destination == null) return;
             int selectedVersion = selected.path("version").asInt();
-            run("Downloading selected file version...", () ->
+            run("Загружается выбранная версия…", () ->
                     api.downloadVersion(patient, fileId, selectedVersion, destination.toPath()));
         });
         Button restore = new Button("Восстановить версию");
@@ -437,22 +671,8 @@ public final class TrustedApp extends Application {
         fileHistoryDialog.showAndWait();
     }
 
-    private void showRecord(JsonNode value) { Platform.runLater(() -> recordEditor.setText(pretty(value))); }
+    private void showRecord(JsonNode value) { Platform.runLater(() -> { editingRecord = false; renderRecord(); }); }
     private JsonNode nullNode() { var value = json.createObjectNode(); value.putNull("value"); return value.get("value"); }
-    private void appendDiff(JsonNode before, JsonNode after, String path, StringBuilder out) {
-        if (before != null && before.isObject() && after != null && after.isObject()) {
-            java.util.TreeSet<String> fields = new java.util.TreeSet<>();
-            before.properties().forEach(field -> fields.add(field.getKey()));
-            after.properties().forEach(field -> fields.add(field.getKey()));
-            for (String field : fields) appendDiff(before.get(field), after.get(field),
-                    path.isEmpty() ? field : path + "." + field, out);
-            return;
-        }
-        if (java.util.Objects.equals(before, after)) return;
-        if (before != null && !before.isNull()) out.append("- ").append(path).append(": ").append(before).append('\n');
-        if (after != null && !after.isNull()) out.append("+ ").append(path).append(": ").append(after).append('\n');
-    }
-    private String pretty(JsonNode value) { return json.writerWithDefaultPrettyPrinter().writeValueAsString(value); }
     private JsonNode emptyRecord(UUID id) {
         return json.createObjectNode().put("patientId", id.toString()).set("summary", nullNode())
                 .set("personalData", nullNode()).set("medicalData", nullNode())
@@ -489,6 +709,19 @@ public final class TrustedApp extends Application {
     private static Button primary(String text) { Button button = new Button(text); button.getStyleClass().add("primary-button"); return button; }
     private static Label sectionLabel(String text) { Label label = new Label(text); label.getStyleClass().add("eyebrow"); return label; }
     private static Label hint(String text) { Label label = new Label(text); label.getStyleClass().add("muted"); return label; }
+    private static HBox detail(String name, String value) {
+        Label label = new Label(name);
+        label.getStyleClass().add("record-field-name");
+        label.setMinWidth(130);
+        Label content = new Label(value);
+        content.getStyleClass().add("record-field-value");
+        HBox row = new HBox(12, label, content);
+        row.getStyleClass().add("record-row");
+        return row;
+    }
+    private static String actor(String subject) {
+        return subject == null || subject.isBlank() || subject.equals("null") ? "Сотрудник клиники" : subject;
+    }
     private static String date(String value) { try { return DATE.format(Instant.parse(value)); } catch (Exception ignored) { return value; } }
     private static String safe(Throwable error) {
         Throwable cause = error;
