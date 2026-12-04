@@ -48,8 +48,16 @@ OpenSSL, `curl`, `jq` и `age`.
 разворачивает все слои:
 
 ```bash
+cp .env.example .env
+# При необходимости измените локальные значения в .env.
 bash deploy/minikube.sh
 ```
+
+Скрипты читают пароли и локальные S3 credentials из `.env`; вручную декодировать
+Kubernetes Secrets не нужно. Значения из `.env` применяются при первом развёртывании,
+а затем переиспользуются при повторных запусках. Чтобы изменить пароль БД на уже
+созданном persistent volume, нужно синхронно сменить пароль и в самой БД.
+Файл `.env` игнорируется Git, сохраните его для повторного запуска.
 
 По завершении скрипт выводит адреса портала и Keycloak. Приватный ключ backup
 создаётся на рабочей станции в `${XDG_STATE_HOME:-$HOME/.local/state}/med-center/`;
@@ -76,6 +84,33 @@ export MED_CENTER_OIDC_CLIENT_ID=doctor-desktop
 mvn -pl layers/medical/apps/trusted-app -am javafx:run
 ```
 
+## Учётные записи и рабочий процесс
+
+- **Пациент:** в Admin Console Keycloak откройте realm `clinic` и зарегистрируйте
+  пользователя в Account Console. Публичный портал сейчас показывает каталог врачей;
+  формы самостоятельной записи на приём пока нет.
+- **Регистратор:** в Admin Console войдите под `KEYCLOAK_ADMIN` из `.env`, откройте
+  realm `clinic`, создайте пользователя и назначьте realm role `REGISTRAR`. Скопируйте
+  его User ID (`sub`) в `REGISTRAR_SUBJECT` в `.env` и повторно выполните
+  `bash layers/buffered/k8s/overlays/minikube/deploy.sh`. Gateway разрешает запись
+  только этому subject через `POST /api/v1/tickets/registrar`.
+- **Врач:** отдельной формы создания профиля нет. Администратор Keycloak назначает
+  своей учётной записи realm role `MEDICAL_ADMIN`, затем вызывает защищённый
+  `POST /api/v1/doctors` с токеном audience `doctor-registry-api`. API создаёт врача
+  с ролью `DOCTOR` и временным паролем. Временный пароль передайте врачу отдельно.
+- **Изменение карты:** администратор назначает карту врачу через
+  `POST /api/v1/admin/cards` (нужен `MEDICAL_ADMIN`). Врач входит в JavaFX-приложение,
+  открывает назначенную карту и сохраняет изменения как новую версию. История и аудит
+  доступны для назначенной карты; редактирование защищено `If-Match`.
+- **Наблюдение:** выполните `kubectl port-forward -n monitoring svc/grafana 3000:3000`,
+  откройте `http://localhost:3000` и войдите как `admin` с паролем
+  `GRAFANA_ADMIN_PASSWORD` из `.env`. Дашборд показывает состояние и метрики сервисов;
+  логи доступны в Grafana Explore.
+
+Doctor Registry API пока управляется через защищённый API, не через веб-форму.
+Форматы запросов описаны в [Medical](layers/medical/README.md), назначение карт — в
+[Storage](layers/storage/README.md).
+
 Minikube разворачивает SeaweedFS и Vault в dev-режиме: это среда оценки,
 а не отказоустойчивая инсталляция. Не используйте в ней реальные персональные
 или медицинские данные.
@@ -84,9 +119,9 @@ Minikube разворачивает SeaweedFS и Vault в dev-режиме: эт
 
 ### Локальный Docker Compose
 
-`.env.example` содержит только шаблон переменных для локальной среды. Создайте
-закрытый файл, замените каждый placeholder уникальным случайным значением и не
-переносите эти значения в общий кластер:
+`.env.example` содержит локальные demo credentials, чтобы после копирования не
+приходилось извлекать значения из Kubernetes Secrets. Замените их перед общим
+показом; не используйте их в общем кластере:
 
 ```bash
 cp .env.example .env

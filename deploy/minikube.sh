@@ -3,6 +3,13 @@ set -euo pipefail
 
 repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$repo_root"
+source "$repo_root/deploy/lib/k8s-secrets.sh"
+
+if [[ ! -f "$repo_root/.env" ]]; then
+  printf 'Missing .env. Copy .env.example to .env and set the local demo values first.\n' >&2
+  exit 1
+fi
+load_project_env "$repo_root"
 
 for command in docker minikube kubectl openssl age-keygen jq curl; do
   command -v "$command" >/dev/null 2>&1 || {

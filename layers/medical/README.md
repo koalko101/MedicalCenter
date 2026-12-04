@@ -21,6 +21,42 @@ generated client secret into the cluster secret manager as
 `doctor-registry-secrets/client-secret`. An empty or missing secret keeps the
 enrollment integration unusable by default.
 
+On Minikube, set `DOCTOR_REGISTRY_CLIENT_SECRET` in the repository `.env`. The
+deploy script configures that value on the Keycloak client and stores the same
+value in `doctor-registry-secrets`; no Secret decoding is needed. To enroll a
+doctor, assign `MEDICAL_ADMIN` to an administrator in Keycloak's `clinic` realm,
+port-forward the internal API, and call it with a bearer token whose audience is
+`doctor-registry-api`:
+
+```bash
+kubectl port-forward -n med-center svc/doctor-registry-api 8085:8080
+curl -X POST http://localhost:8085/api/v1/doctors \
+  -H "Authorization: Bearer $ACCESS_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "username":"doctor.ivanova",
+    "email":"doctor.ivanova@example.test",
+    "firstName":"Anna",
+    "lastName":"Ivanova",
+    "phone":"+375291234567",
+    "specialization":"Cardiology",
+    "licenseNumber":"LIC-1001",
+    "biography":"Cardiologist with more than ten years of clinical experience.",
+    "photoUrl":"https://example.test/doctor.jpg",
+    "publicEmail":"doctor@example.test",
+    "publicPhone":"+375291234567",
+    "officeAddress":"Minsk, Demo Street 1",
+    "experienceYears":10,
+    "services":[{"name":"Consultation","description":"Initial consultation","price":"80 BYN"}],
+    "credentials":[{"title":"Medical degree","institution":"Demo University","issueYear":2012,"documentUrl":"https://example.test/credential.pdf"}],
+    "temporaryPassword":"Change-This-Temp-Password-1!"
+  }'
+```
+
+The response includes `keycloakSubject`, which is used when assigning cards.
+The temporary password is not returned by the API; deliver the one supplied in
+the request to the doctor securely.
+
 ## Trusted Doctor Desktop
 
 `apps/trusted-app` is a local JavaFX application for Windows, Linux and macOS.

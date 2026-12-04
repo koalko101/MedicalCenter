@@ -5,6 +5,7 @@ umask 077
 overlay="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(cd -- "$overlay/../../../../.." && pwd)"
 source "$repo_root/deploy/lib/k8s-secrets.sh"
+load_project_env "$repo_root"
 
 state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/med-center"
 identity_file="$state_dir/backup-age.key"
@@ -26,16 +27,16 @@ chmod 600 "$identity_file"
 age_recipient="$(age-keygen -y "$identity_file")"
 
 rgw_endpoint="http://seaweedfs.med-center.svc.cluster.local:8333"
-backup_access="$(secret_value med-center storage-secrets s3-access-key)"
-backup_secret="$(secret_value med-center storage-secrets s3-secret-key)"
+backup_access="$(secret_value med-center storage-secrets s3-access-key S3_ACCESS_KEY)"
+backup_secret="$(secret_value med-center storage-secrets s3-secret-key S3_SECRET_KEY)"
 source_access="$backup_access"
 source_secret="$backup_secret"
-vault_token="$(secret_value med-center vault-dev-secrets root-token)"
+vault_token="$(secret_value med-center vault-dev-secrets root-token VAULT_TOKEN)"
 
-gateway_password="$(secret_value med-center gateway-secrets postgres-password)"
-keycloak_password="$(secret_value med-center keycloak-secrets postgres-password)"
-medical_password="$(secret_value med-center medical-secrets postgres-password)"
-storage_password="$(secret_value med-center storage-secrets postgres-password)"
+gateway_password="$(secret_value med-center gateway-secrets postgres-password GATEWAY_DB_PASSWORD)"
+keycloak_password="$(secret_value med-center keycloak-secrets postgres-password KEYCLOAK_DB_PASSWORD)"
+medical_password="$(secret_value med-center medical-secrets postgres-password MEDICAL_DB_PASSWORD)"
+storage_password="$(secret_value med-center storage-secrets postgres-password STORAGE_DB_PASSWORD)"
 
 write_env_file "$secret_file" \
   age-recipient "$age_recipient" \

@@ -5,18 +5,19 @@ umask 077
 overlay="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(cd -- "$overlay/../../../../.." && pwd)"
 source "$repo_root/deploy/lib/k8s-secrets.sh"
+load_project_env "$repo_root"
 
 kubectl create namespace backup --dry-run=client -o yaml | kubectl apply -f -
 if kubectl get secret vault-dev-secrets -n med-center >/dev/null 2>&1; then
-  vault_token="$(secret_value med-center vault-dev-secrets root-token)"
+  vault_token="$(secret_value med-center vault-dev-secrets root-token VAULT_TOKEN)"
 elif kubectl get secret storage-secrets -n med-center >/dev/null 2>&1; then
-  vault_token="$(secret_value med-center storage-secrets vault-token)"
+  vault_token="$(secret_value med-center storage-secrets vault-token VAULT_TOKEN)"
 else
-  vault_token="$(openssl rand -hex 32)"
+  vault_token="$(secret_value med-center vault-dev-secrets root-token VAULT_TOKEN)"
 fi
-storage_password="$(secret_value med-center storage-secrets postgres-password)"
-medical_access="$(secret_value med-center storage-secrets s3-access-key)"
-medical_secret="$(secret_value med-center storage-secrets s3-secret-key)"
+storage_password="$(secret_value med-center storage-secrets postgres-password STORAGE_DB_PASSWORD)"
+medical_access="$(secret_value med-center storage-secrets s3-access-key S3_ACCESS_KEY)"
+medical_secret="$(secret_value med-center storage-secrets s3-secret-key S3_SECRET_KEY)"
 vault_file="$overlay/secrets/vault.env"
 storage_file="$overlay/secrets/storage.env"
 s3_config_file="$overlay/secrets/s3-config.json"

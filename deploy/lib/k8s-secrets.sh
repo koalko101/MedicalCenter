@@ -1,8 +1,25 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+load_project_env() {
+  local repo_root="$1" env_file="$1/.env"
+  if [[ -f "$env_file" ]]; then
+    set -a
+    # .env is a shell-compatible key=value file owned by the operator.
+    source "$env_file"
+    set +a
+  fi
+}
+
 secret_value() {
-  local namespace="$1" secret_name="$2" key="$3" encoded
+  local namespace="$1" secret_name="$2" key="$3" env_name="${4:-}" encoded configured
+  if [[ -n "$env_name" ]]; then
+    configured="${!env_name:-}"
+    if [[ -n "$configured" ]]; then
+      printf '%s' "$configured"
+      return
+    fi
+  fi
   if kubectl get secret "$secret_name" -n "$namespace" >/dev/null 2>&1; then
     encoded="$(kubectl get secret "$secret_name" -n "$namespace" -o "jsonpath={.data.${key}}")"
     if [[ -z "$encoded" ]]; then

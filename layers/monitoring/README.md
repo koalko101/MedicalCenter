@@ -8,8 +8,9 @@ data sources provisioned.
 All monitoring Services are `ClusterIP`; there is no Ingress, NodePort, or
 LoadBalancer. A cluster operator can open the admin panel locally with
 `kubectl port-forward -n monitoring svc/grafana 3000:3000`.
-The minikube overlay generates a random Grafana password. The generated source
-file is removed after Kustomize applies the Secret object.
+The Minikube overlay reads `GRAFANA_ADMIN_PASSWORD` from the repository `.env`
+and removes its temporary Secret source file after applying it. Grafana's local
+login is `admin` plus that value.
 
 The stateless gateway, Doctor Registry API, and Storage API use KEDA CPU scaling. KEDA
 2.21.1 needs Kubernetes Metrics Server and is installed before app overlays with

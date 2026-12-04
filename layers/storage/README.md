@@ -44,6 +44,21 @@ Keycloak Admin Console, or recreate the disposable local realm.
   deletes of version and audit rows. File deletion creates a tombstone; it
   retains old encrypted objects so they can be restored.
 
+An administrator with `MEDICAL_ADMIN` assigns a patient UUID to the subject
+returned by Doctor Registry API:
+
+```bash
+kubectl port-forward -n med-center svc/sensitive-data-repository 8084:8080
+curl -X POST http://localhost:8084/api/v1/admin/cards \
+  -H "Authorization: Bearer $ADMIN_ACCESS_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"patientId":"00000000-0000-4000-8000-000000000001","doctorSubject":"<keycloakSubject>"}'
+```
+
+The doctor then signs in to the JavaFX app and edits the assigned EHR or files.
+The app reads the current ETag and sends `If-Match` for writes; a stale version
+must be reloaded before saving.
+
 Writes are append-only. Restoring never rewrites an old snapshot. PostgreSQL
 keeps ciphertext, nonce, KEM encapsulation, identifiers, version metadata, and
 audit fields. S3 object keys are random IDs. File upload and download stream
