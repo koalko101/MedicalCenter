@@ -125,7 +125,7 @@ public class KeycloakAdminClient {
                         HttpStatus.SERVICE_UNAVAILABLE, "Keycloak service credentials are unavailable")))
                 .bodyToMono(JsonNode.class)
                 .map(body -> {
-                    String value = body.path("access_token").asText("");
+                    String value = body.path("access_token").asString("");
                     if (value.isBlank()) throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
                             "Keycloak did not return a service token");
                     long lifetime = Math.max(1, body.path("expires_in").asLong(60) - 30);

@@ -67,7 +67,7 @@ public class VaultKeyStore {
         if (token == null || token.isBlank()) return Mono.error(credentialsMissing());
         return client.get().uri(path(patientId)).header("X-Vault-Token", token).retrieve()
                 .bodyToMono(JsonNode.class)
-                .map(response -> response.path("data").path("data").path("mlkemPrivateKey").asText(""))
+                .map(response -> response.path("data").path("data").path("mlkemPrivateKey").asString(""))
                 .filter(encoded -> !encoded.isBlank())
                 .switchIfEmpty(Mono.error(new IllegalStateException("No private key in Vault response")))
                 .map(Base64.getDecoder()::decode)

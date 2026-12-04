@@ -27,7 +27,7 @@ public class SecurityConfig {
     SecurityWebFilterChain storageSecurity(ServerHttpSecurity http,
             Converter<Jwt, Mono<AbstractAuthenticationToken>> roleConverter,
             @Value("${app.security.csrf-enabled:false}") boolean csrfEnabled) {
-        if (!csrfEnabled) http.csrf(ServerHttpSecurity.CsrfSpec::disable);
+        if (!csrfEnabled) http.csrf(csrf -> csrf.disable());
 
         return http.authorizeExchange(auth -> auth
                         .pathMatchers("/actuator/health/**", "/actuator/prometheus").permitAll()

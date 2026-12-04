@@ -1,5 +1,6 @@
 package com.medical.trustedapp;
 
+import java.io.IOException;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -441,8 +442,8 @@ public final class TrustedApp extends Application {
     private void appendDiff(JsonNode before, JsonNode after, String path, StringBuilder out) {
         if (before != null && before.isObject() && after != null && after.isObject()) {
             java.util.TreeSet<String> fields = new java.util.TreeSet<>();
-            before.fieldNames().forEachRemaining(fields::add);
-            after.fieldNames().forEachRemaining(fields::add);
+            before.properties().forEach(field -> fields.add(field.getKey()));
+            after.properties().forEach(field -> fields.add(field.getKey()));
             for (String field : fields) appendDiff(before.get(field), after.get(field),
                     path.isEmpty() ? field : path + "." + field, out);
             return;

@@ -105,7 +105,7 @@ final class OidcLogin {
                     .POST(HttpRequest.BodyPublishers.ofString(form)).build();
             HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() != 200) throw new IOException("Keycloak token exchange failed");
-            String token = json.readTree(response.body()).path("access_token").asText("");
+            String token = json.readTree(response.body()).path("access_token").asString("");
             if (token.isBlank()) throw new IOException("Keycloak did not return an access token");
             result.complete(token);
         } catch (Exception exception) {
