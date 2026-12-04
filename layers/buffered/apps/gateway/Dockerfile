@@ -1,6 +1,14 @@
+FROM node:24-alpine AS frontend
+WORKDIR /frontend
+COPY layers/buffered/apps/gateway/frontend/package.json ./package.json
+RUN npm install
+COPY layers/buffered/apps/gateway/frontend/ ./
+RUN npm run build
+
 FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /workspace
 COPY . .
+COPY --from=frontend /frontend/dist/ /workspace/layers/buffered/apps/gateway/src/main/resources/static/appointments-app/
 RUN mvn -B -pl layers/buffered/apps/gateway -am package -DskipTests
 
 FROM eclipse-temurin:21-jre

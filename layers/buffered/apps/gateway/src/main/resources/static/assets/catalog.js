@@ -43,6 +43,9 @@ function createCard(doctor) {
   link.append(document.createTextNode(' '));
   link.append(node('span', '', '↗'));
   meta.append(link);
+  const appointmentLink = node('a', 'card-link', 'Записаться');
+  appointmentLink.href = `/appointments?doctorId=${encodeURIComponent(doctor.id)}`;
+  meta.append(appointmentLink);
   content.append(meta);
   article.append(content);
   return article;
@@ -67,6 +70,9 @@ function renderProfile(doctor) {
   if (doctor.publicPhone) { const phone = node('a', '', doctor.publicPhone); phone.href = `tel:${doctor.publicPhone}`; info.append(phone); }
   if (doctor.publicEmail) { const email = node('a', '', doctor.publicEmail); email.href = `mailto:${doctor.publicEmail}`; info.append(email); }
   if (doctor.officeAddress) info.append(node('span', '', doctor.officeAddress));
+  const appointmentLink = node('a', '', 'Записаться на приём ↗');
+  appointmentLink.href = `/appointments?doctorId=${encodeURIComponent(doctor.id)}`;
+  info.append(appointmentLink);
   copy.append(info);
   head.append(copy);
   shell.append(head);

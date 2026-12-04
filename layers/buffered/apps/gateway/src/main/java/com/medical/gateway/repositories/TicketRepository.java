@@ -1,5 +1,6 @@
 package com.medical.gateway.repositories;
 
+import java.time.Instant;
 import java.util.UUID;
 
 import org.springframework.data.repository.reactive.ReactiveCrudRepository;
@@ -14,4 +15,7 @@ import reactor.core.publisher.Mono;
 public interface TicketRepository extends ReactiveCrudRepository<TicketEntity, UUID> {
     Flux<TicketEntity> findAllByPatientSubjectOrderByAppointmentAtAsc(String patientSubject);
     Mono<TicketEntity> findByIdAndPatientSubject(UUID id, String patientSubject);
+    Flux<TicketEntity> findAllByDoctorIdAndStatusAndAppointmentAtGreaterThanEqualAndAppointmentAtLessThan(
+            String doctorId, String status, Instant from, Instant to);
+    Mono<Boolean> existsByDoctorIdAndAppointmentAtAndStatus(String doctorId, Instant appointmentAt, String status);
 }

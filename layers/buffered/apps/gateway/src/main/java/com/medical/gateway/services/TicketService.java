@@ -1,8 +1,14 @@
 package com.medical.gateway.services;
 
+import java.time.DayOfWeek;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -16,17 +22,25 @@ import reactor.core.publisher.Mono;
 
 @Service
 public class TicketService {
+    private static final ZoneId CLINIC_ZONE = ZoneId.of("Europe/Minsk");
+    private static final LocalTime OPENING_TIME = LocalTime.of(9, 0);
+    private static final int SLOT_MINUTES = 30;
+    private static final int SLOTS_PER_DAY = 16;
+
     private final TicketRepository tickets;
     private final TicketCache cache;
+    private final DoctorCatalogClient doctors;
 
-    public TicketService(TicketRepository tickets, TicketCache cache) {
+    public TicketService(TicketRepository tickets, TicketCache cache, DoctorCatalogClient doctors) {
         this.tickets = tickets;
         this.cache = cache;
+        this.doctors = doctors;
     }
 
     public Mono<TicketDto> book(String patientSubject, String doctorId, Instant appointmentAt) {
-        if (!appointmentAt.isAfter(Instant.now())) {
-            return Mono.error(new ResponseStatusException(HttpStatus.BAD_REQUEST, "Appointment must be in the future"));
+        if (!isBookableSlot(appointmentAt)) {
+            return Mono.error(new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Выберите свободное время из расписания"));
         }
 
         TicketEntity entity = new TicketEntity();
@@ -37,8 +51,67 @@ public class TicketService {
         entity.setStatus("BOOKED");
         entity.setCreatedAt(Instant.now());
 
-        return tickets.save(entity)
-                .flatMap(saved -> cache.evict(patientSubject).thenReturn(TicketDto.from(saved)));
+        return doctors.findPublished()
+                .filter(doctor -> doctor.id() != null && doctor.id().toString().equals(doctorId))
+                .hasElements()
+                .flatMap(found -> {
+                    if (!found) {
+                        return Mono.error(new ResponseStatusException(HttpStatus.NOT_FOUND,
+                                "Врач не найден или не принимает запись"));
+                    }
+                    return tickets.existsByDoctorIdAndAppointmentAtAndStatus(doctorId, appointmentAt, "BOOKED")
+                            .flatMap(occupied -> occupied
+                                    ? Mono.error(new ResponseStatusException(HttpStatus.CONFLICT,
+                                            "Это время уже занято. Выберите другое"))
+                                    : tickets.save(entity)
+                                            .flatMap(saved -> cache.evict(patientSubject)
+                                                    .thenReturn(TicketDto.from(saved))));
+                });
+    }
+
+    public Mono<List<Instant>> availableSlots(String doctorId, LocalDate date) {
+        LocalDate today = LocalDate.now(CLINIC_ZONE);
+        if (date.isBefore(today) || date.isAfter(today.plusDays(30)) || isWeekend(date)) {
+            return Mono.just(List.of());
+        }
+        return doctors.findPublished()
+                .filter(doctor -> doctor.id() != null && doctor.id().toString().equals(doctorId))
+                .hasElements()
+                .flatMap(found -> {
+                    if (!found) {
+                        return Mono.error(new ResponseStatusException(HttpStatus.NOT_FOUND,
+                                "Врач не найден или не принимает запись"));
+                    }
+                    Instant start = date.atStartOfDay(CLINIC_ZONE).toInstant();
+                    Instant end = date.plusDays(1).atStartOfDay(CLINIC_ZONE).toInstant();
+                    return tickets.findAllByDoctorIdAndStatusAndAppointmentAtGreaterThanEqualAndAppointmentAtLessThan(
+                                    doctorId, "BOOKED", start, end)
+                            .map(ticket -> ticket.getAppointmentAt())
+                            .collect(Collectors.toSet())
+                            .map(occupied -> IntStream.range(0, SLOTS_PER_DAY)
+                                    .mapToObj(index -> date.atTime(OPENING_TIME.plusMinutes((long) index * SLOT_MINUTES))
+                                            .atZone(CLINIC_ZONE).toInstant())
+                                    .filter(slot -> slot.isAfter(Instant.now()))
+                                    .filter(slot -> !occupied.contains(slot))
+                                    .toList());
+                });
+    }
+
+    private boolean isBookableSlot(Instant appointmentAt) {
+        if (appointmentAt == null || !appointmentAt.isAfter(Instant.now())) return false;
+        var local = appointmentAt.atZone(CLINIC_ZONE);
+        if (isWeekend(local.toLocalDate())) return false;
+        LocalTime time = local.toLocalTime();
+        if (time.getSecond() != 0 || time.getNano() != 0) return false;
+        long minuteOfDay = time.getHour() * 60L + time.getMinute();
+        long opening = OPENING_TIME.getHour() * 60L + OPENING_TIME.getMinute();
+        return minuteOfDay >= opening && minuteOfDay < opening + (long) SLOTS_PER_DAY * SLOT_MINUTES
+                && (minuteOfDay - opening) % SLOT_MINUTES == 0
+                && !local.toLocalDate().isAfter(LocalDate.now(CLINIC_ZONE).plusDays(30));
+    }
+
+    private boolean isWeekend(LocalDate date) {
+        return date.getDayOfWeek() == DayOfWeek.SATURDAY || date.getDayOfWeek() == DayOfWeek.SUNDAY;
     }
 
     public Mono<List<TicketDto>> findForPatient(String patientSubject) {
@@ -51,10 +124,14 @@ public class TicketService {
 
     public Mono<TicketDto> cancel(String patientSubject, UUID ticketId) {
         return tickets.findByIdAndPatientSubject(ticketId, patientSubject)
-                .switchIfEmpty(Mono.error(new ResponseStatusException(HttpStatus.NOT_FOUND, "Ticket not found")))
+                .switchIfEmpty(Mono.error(new ResponseStatusException(HttpStatus.NOT_FOUND, "Запись не найдена")))
                 .flatMap(ticket -> {
                     if ("CANCELLED".equals(ticket.getStatus())) {
-                        return Mono.error(new ResponseStatusException(HttpStatus.CONFLICT, "Ticket is already cancelled"));
+                        return Mono.error(new ResponseStatusException(HttpStatus.CONFLICT, "Запись уже отменена"));
+                    }
+                    if (!ticket.getAppointmentAt().isAfter(Instant.now())) {
+                        return Mono.error(new ResponseStatusException(HttpStatus.CONFLICT,
+                                "Прошедшую запись отменить нельзя"));
                     }
                     ticket.setStatus("CANCELLED");
                     return tickets.save(ticket)

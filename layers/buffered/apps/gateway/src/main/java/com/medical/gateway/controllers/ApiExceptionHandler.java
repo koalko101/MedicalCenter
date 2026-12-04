@@ -14,6 +14,6 @@ public class ApiExceptionHandler {
     @ExceptionHandler(DataIntegrityViolationException.class)
     @ResponseStatus(HttpStatus.CONFLICT)
     public Map<String, String> handleConflict(DataIntegrityViolationException exception) {
-        return Map.of("error", "The requested appointment slot is already booked");
+        return Map.of("error", "Это время уже занято. Выберите другое свободное время");
     }
 }
