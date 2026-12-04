@@ -26,7 +26,7 @@ spec:
     spec:
       containers:
         - name: victoria-logs
-          image: victoriametrics/victoria-logs:v1.52.3
+          image: victoriametrics/victoria-logs:v1.53.0
           args: ["-storageDataPath=/storage"]
           ports:
             - name: http

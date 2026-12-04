@@ -27,6 +27,8 @@ spec:
           args:
             - -rule=/etc/vmalert/alert-rules.yaml
             - -datasource.url=http://victoria-metrics:8428
+            - -remoteWrite.url=http://victoria-metrics:8428/api/v1/write
+            - -notifier.blackhole
             - -evaluationInterval=30s
           ports:
             - name: http

@@ -46,6 +46,11 @@ spec:
       containers:
         - name: vector
           image: timberio/vector:0.50.0-alpine
+          env:
+            - name: VECTOR_SELF_NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
           args: ["--config", "/etc/vector/vector.yaml"]
           ports:
             - name: health

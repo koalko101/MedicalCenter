@@ -58,7 +58,7 @@ management:
       show-details: never
       group:
         readiness:
-          include: readinessState,db,storageDependencies
+          include: readinessState,storageDependencies
   health:
     livenessstate:
       enabled: true

@@ -44,8 +44,8 @@ spec:
                   key: admin-password
             - name: GF_USERS_ALLOW_SIGN_UP
               value: "false"
-            - name: GF_INSTALL_PLUGINS
-              value: victoriametrics-logs-datasource
+            # - name: GF_INSTALL_PLUGINS
+            #   value: victoriametrics-logs-datasource
           readinessProbe:
             httpGet:
               path: /api/health
