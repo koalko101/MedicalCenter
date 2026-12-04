@@ -4,6 +4,7 @@ namespace: med-center
 resources:
   - ../../base
   - vault-dev.yaml
+  - seaweedfs.yaml
 secretGenerator:
   - name: vault-dev-secrets
     envs:
@@ -11,6 +12,9 @@ secretGenerator:
   - name: storage-secrets
     envs:
       - secrets/storage.env
+  - name: seaweedfs-config
+    files:
+      - secrets/s3-config.json
 generatorOptions:
   disableNameSuffixHash: true
 patches:

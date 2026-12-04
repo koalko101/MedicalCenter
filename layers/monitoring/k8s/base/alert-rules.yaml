@@ -66,12 +66,3 @@ groups:
         annotations:
           summary: "A metrics scrape target is unavailable"
           description: "Check the service endpoint, network policy, and target readiness."
-      - alert: CephClusterUnhealthy
-        expr: ceph_health_status > 0
-        for: 2m
-        labels:
-          severity: critical
-          signal: availability
-        annotations:
-          summary: "Ceph reports a degraded or unhealthy cluster"
-          description: "Inspect Ceph health details with the Rook toolbox before data loss or RGW errors occur."

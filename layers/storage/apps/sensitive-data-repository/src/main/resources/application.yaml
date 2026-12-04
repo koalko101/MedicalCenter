@@ -37,6 +37,7 @@ app:
     access-key: ${S3_ACCESS_KEY}
     secret-key: ${S3_SECRET_KEY}
     bucket: ${S3_BUCKET:medical-files}
+    create-bucket-if-missing: ${S3_CREATE_BUCKET_IF_MISSING:false}
 
 management:
   metrics:

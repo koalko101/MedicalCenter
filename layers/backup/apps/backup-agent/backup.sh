@@ -24,6 +24,12 @@ push_metric() {
 push_metric backup_last_attempt_timestamp_seconds "$timestamp_epoch"
 trap 'result=$?; if [ "$result" -eq 0 ]; then push_metric backup_last_success_timestamp_seconds "$(date -u +%s)"; else push_metric backup_last_failure_timestamp_seconds "$(date -u +%s)"; fi; exit "$result"' EXIT
 
+for bucket in medical-files medical-backups; do
+  if ! aws --endpoint-url "$BACKUP_S3_ENDPOINT" s3api head-bucket --bucket "$bucket" 2>/dev/null; then
+    aws --endpoint-url "$BACKUP_S3_ENDPOINT" s3api create-bucket --bucket "$bucket"
+  fi
+done
+
 if [ "${SET_BACKUP_RETENTION:-false}" = "true" ]; then
   cat > /tmp/backup-lifecycle.json <<'EOF'
 {"Rules":[{"ID":"expire-encrypted-backups-after-90-days","Status":"Enabled","Filter":{"Prefix":""},"Expiration":{"Days":90}}]}
@@ -58,10 +64,10 @@ if [ "${ENABLE_VAULT_SNAPSHOT:-true}" = "true" ]; then
 fi
 
 # Medical file objects are already encrypted by the storage application. Copy them as opaque objects.
-rclone config create medical-source s3 provider Ceph env_auth false \
+rclone config create medical-source s3 provider Other env_auth false \
   access_key_id "$SOURCE_S3_ACCESS_KEY" secret_access_key "$SOURCE_S3_SECRET_KEY" \
   endpoint "$SOURCE_S3_ENDPOINT" >/dev/null
-rclone config create backup-target s3 provider Ceph env_auth false \
+rclone config create backup-target s3 provider Other env_auth false \
   access_key_id "$BACKUP_S3_ACCESS_KEY" secret_access_key "$BACKUP_S3_SECRET_KEY" \
   endpoint "$BACKUP_S3_ENDPOINT" >/dev/null
 rclone mkdir backup-target:medical-backups/objects >/dev/null

@@ -56,10 +56,10 @@ in the Storage container while serving a download, then deleted.
 
 Build and start with the root-level Docker Compose instructions. The Storage
 API binds to `127.0.0.1:8084`; Vault binds to local port `8200`.
-Compose connects to Ceph RGW at `CEPH_S3_ENDPOINT` using `S3_ACCESS_KEY` and
+Compose connects to an S3-compatible endpoint at `S3_ENDPOINT` using `S3_ACCESS_KEY` and
 `S3_SECRET_KEY` from `.env`. Copy `.env.example` to `.env` and set credentials
-for a pre-created `medical-files` RGW bucket. The endpoint must be reachable
-from Docker; Compose does not expose RGW. API routes remain bearer-token protected. For local
+for a pre-created `medical-files` bucket. The endpoint must be reachable
+from Docker; Compose does not expose object storage. API routes remain bearer-token protected. For local
 development the compose file uses a Vault dev server and its root token.
 **Vault dev storage is in memory. Restarting or
 recreating that Vault loses every card private key and makes existing encrypted
@@ -68,15 +68,18 @@ survive restarts.**
 
 ## Kubernetes
 
-`k8s/overlays/minikube` installs a one-node Rook-Ceph test cluster with RGW and
-a Vault dev server. It is disposable and non-redundant: recreating Vault loses
-the keys, and losing the Minikube node loses Ceph data. `k8s/overlays/cluster` deploys the Storage
+`k8s/overlays/minikube` installs SeaweedFS as a local S3-compatible store and a
+Vault dev server. It is disposable and non-redundant: recreating Vault loses
+the keys, and losing the Minikube node loses stored files. This local S3 service
+avoids external block-device requirements. `k8s/overlays/cluster` deploys the Storage
 API and its PostgreSQL database and expects externally managed Vault, S3, and
 Kubernetes Secrets. Replace the example issuer, Vault, and S3 endpoints in
 `external-services-patch.yaml` and create `storage-secrets` in namespace
 `med-center` with `postgres-username`, `postgres-password`, `vault-token`,
-`s3-access-key`, and `s3-secret-key`. The RGW bucket must already exist and the
-S3 identity should be scoped to that bucket; the app no longer creates buckets.
+`s3-access-key`, and `s3-secret-key`. The S3 bucket must already exist for the
+cluster overlay, and the S3 identity should be scoped to that bucket. The
+Minikube overlay creates its demo bucket asynchronously through the Spring
+reactive health check when S3 reports that it is missing.
 
 Use a Vault KV v2 mount and a dedicated token with only create/read access to
 card keys. For a `secret/` mount, a minimal policy is:

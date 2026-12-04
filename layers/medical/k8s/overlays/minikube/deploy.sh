@@ -6,25 +6,35 @@ overlay="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(cd -- "$overlay/../../../../.." && pwd)"
 source "$repo_root/deploy/lib/k8s-secrets.sh"
 
+command -v curl >/dev/null 2>&1 || {
+  printf 'curl is required to read Keycloak client credentials during Minikube deployment\n' >&2
+  exit 1
+}
+
 secret_file="$overlay/secrets/medical.env"
 doctor_secret_file="$overlay/secrets/doctor-registry.env"
 trap 'cleanup_secret_sources "$secret_file" "$doctor_secret_file"' EXIT
 
 medical_password="$(secret_value med-center medical-secrets postgres-password)"
 kubectl rollout status deployment/keycloak -n med-center --timeout=10m
-keycloak_pod="$(kubectl get pods -n med-center -l app=keycloak -o jsonpath='{.items[0].metadata.name}')"
-client_json="$(kubectl exec -n med-center "$keycloak_pod" -- /bin/sh -ec '
-  export KC_CLI_PASSWORD="$KC_BOOTSTRAP_ADMIN_PASSWORD"
-  exec /opt/keycloak/bin/kcadm.sh get "$1" --no-config \
-    --server http://localhost:8080 --realm master --user "$KC_BOOTSTRAP_ADMIN_USERNAME"
-' sh 'http://localhost:8080/admin/realms/clinic/clients?clientId=doctor-registry-api')"
-client_id="$(jq -er '.[] | select(.clientId == "doctor-registry-api") | .id' <<< "$client_json")"
-client_secret_json="$(kubectl exec -n med-center "$keycloak_pod" -- /bin/sh -ec '
-  export KC_CLI_PASSWORD="$KC_BOOTSTRAP_ADMIN_PASSWORD"
-  exec /opt/keycloak/bin/kcadm.sh get "$1" --no-config \
-    --server http://localhost:8080 --realm master --user "$KC_BOOTSTRAP_ADMIN_USERNAME"
-' sh "http://localhost:8080/admin/realms/clinic/clients/$client_id/client-secret")"
-doctor_client_secret="$(jq -er '.value' <<< "$client_secret_json")"
+keycloak_admin="$(secret_value med-center keycloak-secrets admin-username)"
+keycloak_admin_password="$(secret_value med-center keycloak-secrets admin-password)"
+keycloak_url="http://$(minikube ip):30081"
+admin_token="$(curl --fail --silent --show-error --retry 15 --retry-all-errors --retry-delay 2 \
+  --user-agent med-center-minikube-deploy \
+  --data-urlencode grant_type=password \
+  --data-urlencode client_id=admin-cli \
+  --data-urlencode "username=$keycloak_admin" \
+  --data-urlencode "password=$keycloak_admin_password" \
+  "$keycloak_url/realms/master/protocol/openid-connect/token" | jq -er '.access_token')"
+client_id="$(curl --fail --silent --show-error \
+  -H "Authorization: Bearer $admin_token" \
+  "$keycloak_url/admin/realms/clinic/clients?clientId=doctor-registry-api" \
+  | jq -er '.[] | select(.clientId == "doctor-registry-api") | .id')"
+doctor_client_secret="$(curl --fail --silent --show-error \
+  -H "Authorization: Bearer $admin_token" \
+  "$keycloak_url/admin/realms/clinic/clients/$client_id/client-secret" \
+  | jq -er '.value')"
 
 write_env_file "$secret_file" \
   postgres-username medical \

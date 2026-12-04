@@ -25,11 +25,11 @@ fi
 chmod 600 "$identity_file"
 age_recipient="$(age-keygen -y "$identity_file")"
 
-rgw_endpoint="http://rook-ceph-rgw-medical.rook-ceph.svc.cluster.local:80"
-backup_access="$(kubectl get secret medical-backups -n backup -o jsonpath='{.data.AWS_ACCESS_KEY_ID}' | base64 --decode)"
-backup_secret="$(kubectl get secret medical-backups -n backup -o jsonpath='{.data.AWS_SECRET_ACCESS_KEY}' | base64 --decode)"
-source_access="$(kubectl get secret medical-files -n med-center -o jsonpath='{.data.AWS_ACCESS_KEY_ID}' | base64 --decode)"
-source_secret="$(kubectl get secret medical-files -n med-center -o jsonpath='{.data.AWS_SECRET_ACCESS_KEY}' | base64 --decode)"
+rgw_endpoint="http://seaweedfs.med-center.svc.cluster.local:8333"
+backup_access="$(secret_value med-center storage-secrets s3-access-key)"
+backup_secret="$(secret_value med-center storage-secrets s3-secret-key)"
+source_access="$backup_access"
+source_secret="$backup_secret"
 vault_token="$(secret_value med-center vault-dev-secrets root-token)"
 
 gateway_password="$(secret_value med-center gateway-secrets postgres-password)"

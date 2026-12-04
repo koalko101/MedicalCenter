@@ -12,12 +12,12 @@
 |---|---|
 | **Buffered** | Reactive Gateway, Keycloak, PostgreSQL и Valkey для регистрации пользователей и записи на приём. |
 | **Medical** | API административного управления врачами и локальное приложение врача для просмотра и изменения назначенных карт. |
-| **Storage** | Reactive API медицинских карт, версий, аудита и файлов; PostgreSQL, Vault и self-hosted Ceph RGW. |
+| **Storage** | Reactive API медицинских карт, версий, аудита и файлов; PostgreSQL, Vault и self-hosted S3-compatible storage. |
 | **Backup** | Изолированные задания резервирования БД, зашифрованных объектов и ключевого хранилища. |
 | **Monitoring** | VictoriaMetrics, VictoriaLogs, Grafana, SLI/SLO, оповещения и golden signals. |
 
 Серверные API построены на Spring WebFlux и R2DBC. Все SQL-запросы заданы явно.
-Файловый ввод-вывод в Ceph и обращения к Keycloak/Vault выполняются через
+Файловый ввод-вывод в S3 и обращения к Keycloak/Vault выполняются через
 асинхронные клиенты. Desktop-приложение врача — отдельное локальное JavaFX
 приложение для Windows, Linux и macOS.
 
@@ -30,7 +30,7 @@
   от гонок и возвращают HTTP 409 при устаревшей версии.
 - Для каждой карты создаётся отдельный ML-KEM-768 ключевой материал; содержимое
   защищается AES-256-GCM. Закрытые ключи хранятся в Vault KV v2, произвольные
-  файлы — в self-hosted Ceph RGW.
+  файлы — в self-hosted S3-compatible storage.
 - Backup шифруется с помощью `age`. Приватный identity ключ хранится вне кластера;
   его потеря означает невозможность расшифровать архивы.
 - Readiness и liveness endpoints, метрики, логи и алерты подготовлены для
@@ -42,9 +42,10 @@ security review перед обработкой реальных медицин�
 ## Локальная среда оценки
 
 Нужны Linux или WSL2, Docker Engine с Compose, Minikube, `kubectl`, Bash,
-OpenSSL, `jq` и `age`.
+OpenSSL, `curl`, `jq` и `age`.
 Рекомендуемая конфигурация Minikube: 6 CPU, 10 GiB RAM и 60 GiB диска. Скрипт
-собирает образы, устанавливает KEDA и Rook-Ceph RGW, затем разворачивает все слои:
+собирает образы, устанавливает KEDA и локальное S3-хранилище SeaweedFS, затем
+разворачивает все слои:
 
 ```bash
 bash deploy/minikube.sh
@@ -75,7 +76,7 @@ export MED_CENTER_OIDC_CLIENT_ID=doctor-desktop
 mvn -pl layers/medical/apps/trusted-app -am javafx:run
 ```
 
-Minikube разворачивает одноузловой Ceph и Vault в dev-режиме: это среда оценки,
+Minikube разворачивает SeaweedFS и Vault в dev-режиме: это среда оценки,
 а не отказоустойчивая инсталляция. Не используйте в ней реальные персональные
 или медицинские данные.
 
@@ -93,7 +94,7 @@ chmod 600 .env
 ```
 
 Команды `docker compose --profile backup-build build` и `docker compose up -d`
-собирают образы и запускают локальный стек. Для запуска заранее подготовьте Ceph RGW,
+собирают образы и запускают локальный стек. Для запуска заранее подготовьте S3-compatible object store,
 бакет `medical-files` и credentials в `.env`. Compose Vault работает в dev-режиме
 и теряет ключи после перезапуска; его root token и учётные данные из локального
 шаблона не предназначены для production.
@@ -113,7 +114,7 @@ Production overlay читает Kubernetes Secrets и не содержит Secr
 | `med-center` | `medical-secrets` | `postgres-username`, `postgres-password` |
 | `med-center` | `doctor-registry-secrets` | `client-secret` |
 | `med-center` | `storage-secrets` | `postgres-username`, `postgres-password`, `vault-token`, `s3-access-key`, `s3-secret-key` |
-| `backup` | `backup-secrets` | age recipient, два набора Ceph RGW credentials, endpoints, Vault и учётные данные четырёх БД; см. [Backup](layers/backup/README.md) |
+| `backup` | `backup-secrets` | age recipient, S3 credentials и endpoints, Vault и учётные данные четырёх БД; см. [Backup](layers/backup/README.md) |
 | `monitoring` | `grafana-secrets` | `admin-password` |
 
 При временном ручном bootstrap передавайте значения из защищённого файла с
@@ -127,10 +128,10 @@ kubectl create secret generic gateway-secrets -n med-center \
 Файл содержит пары `key=value` с ключами из таблицы. Не помещайте значения в
 аргументы команд, shell history, manifests или CI logs. После передачи удалите
 временный файл. Для production включите encryption at rest через KMS, выдавайте
-минимальный RBAC-доступ и ограничьте сеть до Vault, Ceph и PostgreSQL. Kubernetes
+минимальный RBAC-доступ и ограничьте сеть до Vault, S3 и PostgreSQL. Kubernetes
 Secret без encryption at rest — base64-кодирование, не шифрование.
 
-Используйте разные credentials для каждой БД и отдельные Ceph RGW identities для
+Используйте разные credentials для каждой БД и отдельные S3 identities для
 медицинских объектов и backup bucket. Сервисам выдавайте scoped-токены Vault; root
 token используйте только для bootstrap и не передавайте приложению. Backup
 recipient можно хранить в кластере; приватный `age` identity — только офлайн.
@@ -141,7 +142,7 @@ recipient можно хранить в кластере; приватный `age
 
 Подготовьте поддерживаемый Kubernetes-кластер, внешний load balancer с доступом
 по TCP 80/443, DNS-записи `portal`, `api` и `auth`, отказоустойчивые PostgreSQL,
-Ceph RGW и Vault. Подключите менеджер секретов, создайте требуемые Secret objects
+S3-compatible storage и Vault. Подключите менеджер секретов, создайте требуемые Secret objects
 и настройте NetworkPolicy, TLS для внутренних соединений и резервирование.
 
 Установите Gateway API, Envoy Gateway и cert-manager закреплённых версий:
@@ -154,7 +155,7 @@ bash deploy/cluster-prereqs.sh
 [Envoy Gateway](https://gateway.envoyproxy.io/docs/install/install-helm/) и
 [cert-manager](https://cert-manager.io/docs/installation/helm/). Укажите ваш
 email в `cluster-issuer.yaml`, замените `example.org` во всех файлах
-`deploy/k8s/overlays/production` и задайте внешние адреса PostgreSQL, Ceph и
+`deploy/k8s/overlays/production` и задайте внешние адреса PostgreSQL, S3 и
 Vault в patches слоя Storage. Для первого выпуска сертификата укажите ACME
 staging endpoint `https://acme-staging-v02.api.letsencrypt.org/directory` в
 `cluster-issuer.yaml`, примените overlay и проверьте HTTP-01 challenge. Затем

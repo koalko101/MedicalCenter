@@ -43,13 +43,13 @@ spec:
     - to:
         - namespaceSelector:
             matchLabels:
-              kubernetes.io/metadata.name: rook-ceph
+              kubernetes.io/metadata.name: med-center
           podSelector:
             matchLabels:
-              app: rook-ceph-rgw
+              app: seaweedfs
       ports:
         - protocol: TCP
-          port: 80
+          port: 8333
     - to:
         - namespaceSelector:
             matchLabels:

@@ -1,7 +1,7 @@
 # Monitoring layer
 
 This layer owns service health and observability. It deploys VictoriaMetrics
-scraping Spring Actuator, Keycloak, Ceph manager metrics, and kube-state-metrics, Vector
+scraping Spring Actuator, Keycloak, and kube-state-metrics, Vector
 collecting Kubernetes pod logs, VictoriaLogs storing them, and Grafana with both
 data sources provisioned.
 
@@ -15,7 +15,7 @@ The stateless gateway, Doctor Registry API, and Storage API use KEDA CPU scaling
 2.21.1 needs Kubernetes Metrics Server and is installed before app overlays with
 `bash layers/monitoring/k8s/install-keda.sh`. Each target scales between one and
 four pods at 70% CPU request utilization; scale-down waits five minutes. Stateful
-databases, Valkey, Keycloak dev mode, Ceph, Vault, and this monitoring stack remain
+databases, Valkey, Keycloak dev mode, Vault, and this monitoring stack remain
 single replica until their storage or clustering mode supports safe scaling.
 
 Apply the cluster overlay after installing KEDA and the app layers:

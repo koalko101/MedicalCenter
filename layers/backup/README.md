@@ -1,8 +1,8 @@
 # Backup layer
 
-`backup` runs outside the application namespace and writes to a self-hosted
-Ceph RGW object store managed by Rook in Minikube. It sends S3 API calls to the
-in-cluster RGW endpoint; no Amazon account is required.
+`backup` runs outside the application namespace and writes to an S3-compatible
+object store. Minikube uses SeaweedFS locally; a shared cluster uses the
+externally managed S3 endpoint. No Amazon account is required.
 Every 15 minutes it creates encrypted logical dumps
 of gateway, Keycloak, medical, and storage PostgreSQL, copies the already
 encrypted medical file objects, and (when enabled) stores an encrypted Vault
@@ -18,9 +18,9 @@ and persistent Vault key store are the recovery sources of truth.
 
 ## Minikube
 
-The full stack flow installs Rook-Ceph and creates separate RGW buckets and
-credentials for medical files and backups. The backup deploy script creates
-the age identity outside the repository and its development-only Secret. Start a backup immediately
+The full stack flow installs SeaweedFS and uses its local demo credentials for
+the medical files and backup buckets. The backup deploy script creates the age
+identity outside the repository and its development-only Secret. Start a backup immediately
 instead of waiting for the quarter-hour schedule:
 
 ```bash
@@ -29,9 +29,9 @@ kubectl logs -n backup -l app=medical-backup --all-containers=true -f
 ```
 
 Minikube uses Vault's in-memory dev server, so Vault Raft snapshots are disabled
-there. The Ceph test cluster uses a single monitor, OSD, and copy of each pool.
-It exercises the S3 path but is not fault tolerant; a Minikube/node failure can
-lose both primary and backup buckets. It is not disaster recovery storage.
+there. The single-node SeaweedFS store exercises the S3 path but is not fault
+tolerant; a Minikube/node failure can lose both primary and backup buckets. It
+is not disaster recovery storage.
 
 ## Production setup and restore
 
@@ -40,9 +40,9 @@ with keys `age-recipient`, `backup-s3-endpoint`, `s3-access-key`, `s3-secret-key
 keys, all four database usernames/passwords, `vault-address`, and `vault-token`.
 Use a persistent Vault Integrated Storage deployment and give the snapshot
 token only the required `sys/storage/raft/snapshot` capability. Use a distinct
-Ceph RGW writer credential scoped to the backup bucket, enable destination-side
-versioning and retention/immutability, and set the destination to a separate
-Ceph cluster or failure domain. Create the production bucket before deploying;
+S3 writer credential scoped to the backup bucket, enable destination-side
+versioning and retention/immutability, and set the destination to an independent
+storage cluster or failure domain. Create the production bucket before deploying;
 the cluster CronJob does not have permission to create buckets.
 The Minikube bucket expires objects after 90 days. Choose a production
 lifecycle policy that satisfies the organization's records policy and recovery
@@ -55,7 +55,7 @@ resolved S3 and Vault endpoint CIDRs (or route both through an approved egress
 gateway). The cluster overlay intentionally keeps egress restricted to the
 known in-cluster services; public cloud endpoint ranges vary by provider and
 region, so do not replace this with unrestricted internet egress. Configure an
-allow-list for the Ceph RGW pods/service in the production cluster.
+allow-list for the S3 service in the production cluster.
 
 Restore requires an offline copy of the age identity and a clean, isolated
 restore environment. Decrypt a database artifact with `age -d -i` and feed the
@@ -67,8 +67,8 @@ backup service production-ready.
 The 15-minute schedule sets a **target RPO of 15 minutes**, not a guarantee.
 `pg_dump` is a logical backup, not a streaming standby or zero-RPO failover.
 Actual recovery point can exceed 15 minutes when a run takes longer or fails.
-Minikube's two buckets are in the same one-OSD Ceph cluster, not independent
-replicas. Production reliability requires an independent Ceph cluster or
+Minikube's two buckets are in the same single-node object store, not independent
+replicas. Production reliability requires an independent storage cluster or
 failure domain and verified restore drills. PostgreSQL physical standby/failover is a
 separate availability design and is not enabled by these manifests.
 

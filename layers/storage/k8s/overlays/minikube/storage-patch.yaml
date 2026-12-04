@@ -11,3 +11,7 @@ spec:
           env:
             - name: KEYCLOAK_ISSUER_URI
               value: http://__MINIKUBE_IP__:30081/realms/clinic
+            - name: S3_ENDPOINT
+              value: http://seaweedfs.med-center.svc.cluster.local:8333
+            - name: S3_CREATE_BUCKET_IF_MISSING
+              value: "true"
