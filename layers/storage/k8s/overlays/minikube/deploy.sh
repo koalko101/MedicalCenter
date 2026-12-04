@@ -11,9 +11,16 @@ rook_release="v1.21.3"
 rook_examples="https://raw.githubusercontent.com/rook/rook/$rook_release/deploy/examples"
 
 kubectl apply -f "$rook_examples/crds.yaml"
+kubectl wait --for=condition=Established --timeout=180s \
+  crd/cephclusters.ceph.rook.io \
+  crd/cephobjectstores.ceph.rook.io \
+  crd/objectbucketclaims.objectbucket.io
 kubectl apply -f "$rook_examples/common.yaml" \
-  -f "$rook_examples/csi-operator.yaml" \
-  -f "$rook_examples/operator.yaml"
+  -f "$rook_examples/csi-operator.yaml"
+kubectl wait --for=condition=Established --timeout=180s \
+  crd/operatorconfigs.csi.ceph.io \
+  crd/drivers.csi.ceph.io
+kubectl apply -f "$rook_examples/operator.yaml"
 kubectl rollout status deployment/rook-ceph-operator -n rook-ceph --timeout=5m
 kubectl apply -k "$rook_overlay"
 kubectl wait --for=condition=Ready cephcluster/rook-ceph -n rook-ceph --timeout=20m

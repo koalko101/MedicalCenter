@@ -11,6 +11,8 @@ identity_file="$state_dir/backup-age.key"
 secret_file="$overlay/secrets/backup.env"
 trap 'cleanup_secret_sources "$secret_file"' EXIT
 
+kubectl create namespace backup --dry-run=client -o yaml | kubectl apply -f -
+
 command -v age-keygen >/dev/null 2>&1 || {
   printf 'age-keygen is required to deploy the backup layer\n' >&2
   exit 1

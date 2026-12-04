@@ -12,7 +12,7 @@ The minikube overlay generates a random Grafana password. The generated source
 file is removed after Kustomize applies the Secret object.
 
 The stateless gateway, Doctor Registry API, and Storage API use KEDA CPU scaling. KEDA
-2.22.0 needs Kubernetes Metrics Server and is installed before app overlays with
+2.21.1 needs Kubernetes Metrics Server and is installed before app overlays with
 `bash layers/monitoring/k8s/install-keda.sh`. Each target scales between one and
 four pods at 70% CPU request utilization; scale-down waits five minutes. Stateful
 databases, Valkey, Keycloak dev mode, Ceph, Vault, and this monitoring stack remain
