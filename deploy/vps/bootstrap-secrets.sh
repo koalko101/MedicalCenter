@@ -8,6 +8,11 @@ envfile="${1:-$root/deploy/vps/.env}"
 set -a
 source "$envfile"
 set +a
+if ! command -v kubectl >/dev/null 2>&1; then
+  command -v minikube >/dev/null 2>&1 || { echo 'kubectl and minikube are both required.' >&2; exit 1; }
+  profile="${MINIKUBE_PROFILE:-med-center-vps}"
+  kubectl() { minikube -p "$profile" kubectl -- "$@"; }
+fi
 for key in DOMAIN GATEWAY_DB_PASSWORD KEYCLOAK_DB_PASSWORD MEDICAL_DB_PASSWORD STORAGE_DB_PASSWORD KEYCLOAK_ADMIN_PASSWORD GRAFANA_ADMIN_PASSWORD DOCTOR_REGISTRY_CLIENT_SECRET STORAGE_VAULT_TOKEN BACKUP_VAULT_TOKEN STORAGE_S3_ACCESS_KEY STORAGE_S3_SECRET_KEY BACKUP_S3_ACCESS_KEY BACKUP_S3_SECRET_KEY BACKUP_AGE_RECIPIENT; do
   val="${!key:-}"
   [[ -n "$val" && "$val" != replace-* && "$val" != *example.org* && "$val" != *replace_with* ]] || { echo "Set a real value for $key in $envfile." >&2; exit 1; }
