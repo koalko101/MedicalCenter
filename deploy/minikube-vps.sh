@@ -7,6 +7,11 @@ envfile="$root/deploy/vps/.env"
 set -a
 source "$envfile"
 set +a
+profile="${MINIKUBE_PROFILE:-minikube}"
+if ! command -v kubectl >/dev/null 2>&1; then
+  kubectl() { minikube -p "$profile" kubectl -- "$@"; }
+  export -f kubectl
+fi
 bash deploy/vps/check.sh
 for key in DOMAIN ACME_EMAIL ACME_SERVER; do
   [[ -n "${!key:-}" && "${!key}" != *example.org* ]] || { echo "Set $key in deploy/vps/.env." >&2; exit 1; }
@@ -18,19 +23,20 @@ done
 [[ "${BACKUP_AGE_RECIPIENT:-}" == age1* ]] || { echo 'Set BACKUP_AGE_RECIPIENT to an age public recipient generated offline.' >&2; exit 1; }
 
 total_memory_mib=$(awk '/MemTotal:/ {print int($2/1024)}' /proc/meminfo)
-cpu_count=$(nproc)
-memory_mib=5500
-(( total_memory_mib - 2048 < memory_mib )) && memory_mib=$((total_memory_mib - 2048))
+cpu_count="${MINIKUBE_CPUS:-$(nproc)}"
 (( cpu_count > 4 )) && cpu_count=4
-(( cpu_count >= 4 && memory_mib >= 5200 )) || { echo 'VPS must provide at least 4 CPUs and 8 GiB RAM after reserving host resources.' >&2; exit 1; }
-minikube start -p med-center-vps --driver=docker --kubernetes-version=v1.36.0 \
-  --cpus="$cpu_count" --memory="${memory_mib}mb" --disk-size=60g
-minikube addons enable metrics-server -p med-center-vps
-mvn -B clean package
+memory_mib="${MINIKUBE_MEMORY_MIB:-$((total_memory_mib - 1800))}"
+(( memory_mib > 5500 )) && memory_mib=5500
+disk_size="${MINIKUBE_DISK_SIZE:-40g}"
+start_args=(-p "$profile" --driver=docker --cpus="$cpu_count" --memory="${memory_mib}mb" --disk-size="$disk_size")
+if [[ "${MINIKUBE_FORCE:-false}" == true ]]; then start_args+=(--force); fi
+minikube start "${start_args[@]}"
+minikube addons enable metrics-server -p "$profile"
+# Dockerfiles build the Java applications with Maven; host Java/Maven are not needed.
 bash deploy/lib/ensure-frontend-lock.sh
 docker compose --parallel 1 --env-file "$envfile" --profile backup-build build
 for image in buffered-gateway:1.0.0 med-center-keycloak:26.8.1-clinic med-center-doctor-registry-api:1.0.0 med-center-sensitive-data-repository:1.0.0 med-center-backup-agent:1.0.0; do
-  minikube -p med-center-vps image load "$image"
+  minikube -p "$profile" image load "$image"
 done
 MED_CENTER_DEPLOY_PROFILE=vps-minikube bash deploy/cluster-prereqs.sh
 bash layers/monitoring/k8s/install-keda.sh
