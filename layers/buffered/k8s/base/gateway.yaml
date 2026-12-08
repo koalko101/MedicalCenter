@@ -62,7 +62,7 @@ spec:
               value: "false"
           startupProbe:
             httpGet:
-              path: /actuator/health/readiness
+              path: /actuator/health/liveness
               port: management
             periodSeconds: 5
             failureThreshold: 36
