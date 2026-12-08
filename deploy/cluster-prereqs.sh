@@ -23,6 +23,14 @@ fi
 kubectl apply --server-side -f \
   "https://github.com/kubernetes-sigs/gateway-api/releases/download/${gateway_api_version}/standard-install.yaml"
 
+# The standard Gateway API CRDs are installed separately above. Install only
+# Envoy Gateway's CRDs here; --skip-crds on the main chart skips both sets.
+helm template eg-crds oci://docker.io/envoyproxy/gateway-crds-helm \
+  --version "$envoy_gateway_version" \
+  --set crds.gatewayAPI.enabled=false \
+  --set crds.envoyGateway.enabled=true \
+  | kubectl apply --server-side -f -
+
 helm upgrade --install eg oci://docker.io/envoyproxy/gateway-helm \
   "${envoy_values[@]}"
 
