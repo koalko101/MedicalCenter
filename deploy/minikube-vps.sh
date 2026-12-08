@@ -7,9 +7,9 @@ envfile="$root/deploy/vps/.env"
 set -a
 source "$envfile"
 set +a
-profile="${MINIKUBE_PROFILE:-minikube}"
+profile="${MINIKUBE_PROFILE:-med-center-vps}"
 if ! command -v kubectl >/dev/null 2>&1; then
-  kubectl() { minikube -p "${MINIKUBE_PROFILE:-minikube}" kubectl -- "$@"; }
+  kubectl() { minikube -p "${MINIKUBE_PROFILE:-med-center-vps}" kubectl -- "$@"; }
   export -f kubectl
 fi
 bash deploy/vps/check.sh
@@ -28,9 +28,10 @@ cpu_count="${MINIKUBE_CPUS:-$(nproc)}"
 memory_mib="${MINIKUBE_MEMORY_MIB:-$((total_memory_mib - 1800))}"
 (( memory_mib > 5500 )) && memory_mib=5500
 disk_size="${MINIKUBE_DISK_SIZE:-40g}"
-start_args=(-p "$profile" --driver=docker --cpus="$cpu_count" --memory="${memory_mib}mb" --disk-size="$disk_size")
+start_args=(-p "$profile" --driver=docker --container-runtime=containerd --cni=bridge --cpus="$cpu_count" --memory="${memory_mib}mb" --disk-size="$disk_size")
 if [[ "${MINIKUBE_FORCE:-false}" == true ]]; then start_args+=(--force); fi
 minikube start "${start_args[@]}"
+kubectl wait --for=condition=Ready nodes --all --timeout=180s
 minikube addons enable metrics-server -p "$profile"
 # Dockerfiles build the Java applications with Maven; host Java/Maven are not needed.
 bash deploy/lib/ensure-frontend-lock.sh
