@@ -16,6 +16,7 @@ import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.collections.FXCollections;
 import javafx.geometry.Insets;
+import javafx.geometry.Orientation;
 import javafx.geometry.Pos;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
@@ -34,6 +35,7 @@ import javafx.scene.control.TabPane;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToolBar;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
@@ -73,8 +75,8 @@ public final class TrustedApp extends Application {
     public void start(Stage primaryStage) {
         stage = primaryStage;
         stage.setTitle("Медицинский центр · Кабинет врача");
-        stage.setMinWidth(980);
-        stage.setMinHeight(680);
+        stage.setMinWidth(860);
+        stage.setMinHeight(620);
         showSignIn();
         stage.show();
 
@@ -121,7 +123,7 @@ public final class TrustedApp extends Application {
     private void showWorkspace() {
         Label brand = new Label("Медицинский центр");
         brand.getStyleClass().add("brand-title");
-        Label role = new Label("Рабочее место врача");
+        Label role = new Label("Врач");
         role.getStyleClass().add("muted");
         Button logout = new Button("Выйти");
         logout.setOnAction(event -> {
@@ -151,11 +153,12 @@ public final class TrustedApp extends Application {
         cards.getSelectionModel().selectedItemProperty().addListener((observable, oldValue, value) -> {
             if (value != null) selectCard(value);
         });
-        Button reload = new Button("Обновить список");
+        Button reload = new Button("Обновить");
         reload.setOnAction(event -> refreshCards());
         VBox side = new VBox(12, sectionLabel("МОИ КАРТЫ"), cards, reload);
         side.setPadding(new Insets(18));
-        side.setPrefWidth(270);
+        side.setMinWidth(190);
+        side.setPrefWidth(245);
         side.getStyleClass().add("sidebar");
         VBox.setVgrow(cards, Priority.ALWAYS);
 
@@ -166,6 +169,9 @@ public final class TrustedApp extends Application {
         selectedCard.getStyleClass().add("section-title");
         selectedCard.getStyleClass().add("selection-banner");
         status.getStyleClass().add("status-line");
+        status.setWrapText(true);
+        status.setMaxWidth(Double.MAX_VALUE);
+        selectedCard.setWrapText(true);
         VBox.setVgrow(tabs, Priority.ALWAYS);
         SplitPane split = new SplitPane(side, content);
         split.setDividerPositions(0.25);
@@ -174,15 +180,15 @@ public final class TrustedApp extends Application {
     }
 
     private Tab recordTab() {
-        Button edit = primary("Изменить сведения");
-        Button save = primary("Сохранить изменения");
+        Button edit = primary("Изменить");
+        Button save = primary("Сохранить");
         Button cancel = new Button("Отмена");
-        Button reload = new Button("Обновить карточку");
+        Button reload = new Button("Обновить");
         edit.setOnAction(event -> { editingRecord = true; renderRecord(); });
         save.setOnAction(event -> saveRecord());
         cancel.setOnAction(event -> { editingRecord = false; renderRecord(); });
         reload.setOnAction(event -> loadRecord());
-        HBox actions = new HBox(10, edit, save, cancel, reload);
+        FlowPane actions = new FlowPane(8, 8, edit, save, cancel, reload);
         ScrollPane scroll = new ScrollPane(recordContent);
         scroll.setFitToWidth(true);
         scroll.getStyleClass().add("record-scroll");
@@ -244,9 +250,13 @@ public final class TrustedApp extends Application {
             row.getStyleClass().add("record-row");
             Label name = new Label(label(label));
             name.getStyleClass().add("record-field-name");
-            name.setMinWidth(170);
+            name.setMinWidth(110);
+            name.setPrefWidth(175);
+            name.setMaxWidth(220);
+            name.setWrapText(true);
             if (editingRecord) {
                 TextField value = new TextField(displayValue(label, node));
+                value.setMinWidth(100);
                 value.getStyleClass().add("record-input");
                 HBox.setHgrow(value, Priority.ALWAYS);
                 editFields.put(path, value);
@@ -378,10 +388,15 @@ public final class TrustedApp extends Application {
         versions.getSelectionModel().selectedItemProperty().addListener((obs, oldValue, value) -> {
             if (value != null && patientId != null) loadVersion(value.path("version").asInt());
         });
-        Button restore = new Button("Восстановить выбранную версию");
+        Button restore = new Button("Восстановить");
         restore.setOnAction(event -> restoreVersion());
         SplitPane split = new SplitPane(versions, new VBox(10, sectionLabel("СВЕДЕНИЯ О ВЕРСИИ"), versionPreview, restore));
         split.setDividerPositions(0.35);
+        split.widthProperty().addListener((observable, oldWidth, newWidth) -> {
+            boolean stacked = newWidth.doubleValue() < 620;
+            split.setOrientation(stacked ? Orientation.VERTICAL : Orientation.HORIZONTAL);
+            split.setDividerPositions(stacked ? 0.55 : 0.35);
+        });
         VBox.setVgrow(versionPreview, Priority.ALWAYS);
         return new Tab("История", split);
     }
@@ -416,15 +431,15 @@ public final class TrustedApp extends Application {
                         + (item.path("deleted").asBoolean() ? " · удалён" : ""));
             }
         });
-        Button upload = primary("Добавить файл");
-        Button download = new Button("Скачать выбранный");
-        Button remove = new Button("Удалить выбранный");
-        Button history = new Button("История файла");
+        Button upload = primary("Добавить");
+        Button download = new Button("Скачать");
+        Button remove = new Button("Удалить");
+        Button history = new Button("История");
         upload.setOnAction(event -> uploadFile());
         download.setOnAction(event -> downloadFile());
         remove.setOnAction(event -> removeFile());
         history.setOnAction(event -> showFileHistory());
-        HBox actions = new HBox(10, upload, download, history, remove);
+        FlowPane actions = new FlowPane(8, 8, upload, download, history, remove);
         VBox pane = new VBox(12, hint("Файлы шифруются до отправки в объектное хранилище."), files, actions);
         pane.setPadding(new Insets(16));
         VBox.setVgrow(files, Priority.ALWAYS);
@@ -641,7 +656,7 @@ public final class TrustedApp extends Application {
                         + (row.path("deleted").asBoolean() ? " · удалена" : ""));
             }
         });
-        Button downloadVersion = new Button("Скачать выбранную версию");
+        Button downloadVersion = new Button("Скачать");
         downloadVersion.setOnAction(event -> {
             JsonNode selected = list.getSelectionModel().getSelectedItem();
             if (selected == null || selected.path("deleted").asBoolean()) return;
@@ -653,7 +668,7 @@ public final class TrustedApp extends Application {
             run("Загружается выбранная версия…", () ->
                     api.downloadVersion(patient, fileId, selectedVersion, destination.toPath()));
         });
-        Button restore = new Button("Восстановить версию");
+        Button restore = new Button("Восстановить");
         restore.setOnAction(event -> {
             JsonNode selected = list.getSelectionModel().getSelectedItem();
             if (selected == null || selected.path("deleted").asBoolean()) return;
@@ -665,8 +680,9 @@ public final class TrustedApp extends Application {
                 refreshFiles(); refreshAudit();
             });
         });
-        fileHistoryDialog.getDialogPane().setContent(new VBox(12, list, new HBox(10, downloadVersion, restore)));
+        fileHistoryDialog.getDialogPane().setContent(new VBox(12, list, new FlowPane(8, 8, downloadVersion, restore)));
         fileHistoryDialog.getDialogPane().setPrefSize(560, 420);
+        fileHistoryDialog.getDialogPane().setMinSize(420, 320);
         fileHistoryDialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
         fileHistoryDialog.showAndWait();
     }

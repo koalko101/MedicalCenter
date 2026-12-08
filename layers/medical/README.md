@@ -75,6 +75,9 @@ encryption, screen lock and restricted local accounts.
 
 Run the app from the repository root with JDK 21 and Maven:
 
+See the [doctor app guide](apps/trusted-app/README.md) for Windows, Linux and
+macOS launch and platform-specific packaging instructions.
+
 ```bash
 export MED_CENTER_API_URL='http://localhost:8084'
 export MED_CENTER_OIDC_ISSUER='http://localhost:8080/realms/clinic'

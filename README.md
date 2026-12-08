@@ -43,7 +43,7 @@ security review перед обработкой реальных медицин�
 
 Нужны Linux или WSL2, Docker Engine с Compose, Minikube, `kubectl`, Bash,
 OpenSSL, `curl`, `jq` и `age`.
-Рекомендуемая конфигурация Minikube: 6 CPU, 10 GiB RAM и 60 GiB диска. Скрипт
+Рекомендуемая конфигурация Minikube: up to 4 CPU, 5.5 GiB RAM (reserve 2 GiB for the host) и 60 GiB диска. Скрипт
 собирает образы, устанавливает KEDA и локальное S3-хранилище SeaweedFS, затем
 разворачивает все слои:
 
@@ -212,3 +212,8 @@ kubectl get gateway,httproute,certificate,clusterissuer -n med-center
 Для контрактов API, probes, backup/restore и SLI/SLO см. README соответствующих
 слоёв: [Medical](layers/medical/README.md), [Storage](layers/storage/README.md),
 [Backup](layers/backup/README.md) и [Monitoring](layers/monitoring/README.md).
+
+
+## VPS deployment
+
+For the single-VPS test profile with Minikube, Gateway API, public domains and HTTPS, follow [deploy/vps/README.md](deploy/vps/README.md). It requires Ubuntu 24.04 or Debian 12, public DNS records, inbound ports 80/443, and operator-managed secrets. The local development script `deploy/minikube.sh` remains separate.

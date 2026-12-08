@@ -1,0 +1,10 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: gateway-postgres, namespace: med-center}
+spec:
+  template:
+    spec:
+      containers:
+        - name: postgres
+          command: [docker-entrypoint.sh, postgres, -c, max_connections=30, -c, shared_buffers=64MB, -c, work_mem=4MB]
+          resources: {requests: {cpu: 100m, memory: 128Mi}, limits: {cpu: "1", memory: 256Mi}}

@@ -2,4 +2,7 @@
 .env
 .env.*
 !.env.example
+!deploy/vps/.env.example
+deploy/vps/.rendered.yaml
 **/k8s/overlays/**/secrets/*.env
+**.docx

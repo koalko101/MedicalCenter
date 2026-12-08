@@ -79,6 +79,10 @@ spec:
                   key: s3-secret-key
             - name: S3_BUCKET
               value: medical-files
+            - name: SPRING_SERVLET_MULTIPART_MAX_FILE_SIZE
+              value: 100MB
+            - name: SPRING_SERVLET_MULTIPART_MAX_REQUEST_SIZE
+              value: 110MB
           startupProbe:
             httpGet:
               path: /actuator/health/readiness
@@ -109,7 +113,7 @@ spec:
       volumes:
         - name: tmp
           emptyDir:
-            sizeLimit: 6Gi
+            sizeLimit: 256Mi
 ---
 apiVersion: v1
 kind: Service

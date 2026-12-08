@@ -24,11 +24,15 @@ push_metric() {
 push_metric backup_last_attempt_timestamp_seconds "$timestamp_epoch"
 trap 'result=$?; if [ "$result" -eq 0 ]; then push_metric backup_last_success_timestamp_seconds "$(date -u +%s)"; else push_metric backup_last_failure_timestamp_seconds "$(date -u +%s)"; fi; exit "$result"' EXIT
 
-for bucket in medical-files medical-backups; do
-  if ! aws --endpoint-url "$BACKUP_S3_ENDPOINT" s3api head-bucket --bucket "$bucket" 2>/dev/null; then
-    aws --endpoint-url "$BACKUP_S3_ENDPOINT" s3api create-bucket --bucket "$bucket"
-  fi
-done
+ensure_bucket() {
+  endpoint=$1 bucket=$2 access_key=$3 secret_key=$4
+  AWS_ACCESS_KEY_ID="$access_key" AWS_SECRET_ACCESS_KEY="$secret_key" \
+    aws --endpoint-url "$endpoint" s3api head-bucket --bucket "$bucket" 2>/dev/null || \
+    AWS_ACCESS_KEY_ID="$access_key" AWS_SECRET_ACCESS_KEY="$secret_key" \
+      aws --endpoint-url "$endpoint" s3api create-bucket --bucket "$bucket"
+}
+ensure_bucket "$SOURCE_S3_ENDPOINT" medical-files "$SOURCE_S3_ACCESS_KEY" "$SOURCE_S3_SECRET_KEY"
+ensure_bucket "$BACKUP_S3_ENDPOINT" medical-backups "$BACKUP_S3_ACCESS_KEY" "$BACKUP_S3_SECRET_KEY"
 
 if [ "${SET_BACKUP_RETENTION:-false}" = "true" ]; then
   cat > /tmp/backup-lifecycle.json <<'EOF'

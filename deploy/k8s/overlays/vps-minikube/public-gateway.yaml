@@ -1,0 +1,37 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: med-center-public
+  namespace: med-center
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-vps
+spec:
+  gatewayClassName: eg
+  infrastructure:
+    parametersRef:
+      group: gateway.envoyproxy.io
+      kind: EnvoyProxy
+      name: med-center-vps
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 80
+      allowedRoutes: {namespaces: {from: Same}}
+    - name: portal-https
+      protocol: HTTPS
+      port: 443
+      hostname: portal.__DOMAIN__
+      allowedRoutes: {namespaces: {from: Same}}
+      tls: {mode: Terminate, certificateRefs: [{name: med-center-public-tls}]}
+    - name: api-https
+      protocol: HTTPS
+      port: 443
+      hostname: api.__DOMAIN__
+      allowedRoutes: {namespaces: {from: Same}}
+      tls: {mode: Terminate, certificateRefs: [{name: med-center-public-tls}]}
+    - name: auth-https
+      protocol: HTTPS
+      port: 443
+      hostname: auth.__DOMAIN__
+      allowedRoutes: {namespaces: {from: Same}}
+      tls: {mode: Terminate, certificateRefs: [{name: med-center-public-tls}]}

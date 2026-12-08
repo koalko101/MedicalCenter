@@ -96,6 +96,15 @@
     -fx-border-color: #9dc9c2;
 }
 
+.button:focused, .text-field:focused {
+    -fx-border-color: #0b776b;
+    -fx-border-width: 1.5px;
+}
+
+.button:disabled {
+    -fx-opacity: 0.58;
+}
+
 .button.primary-button {
     -fx-background-color: linear-gradient(to bottom right, #0b776b, #0b6d63 62%, #0a625b);
     -fx-background-radius: 14px;

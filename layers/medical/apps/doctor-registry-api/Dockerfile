@@ -12,4 +12,4 @@ WORKDIR /app
 COPY --from=build /workspace/layers/medical/apps/doctor-registry-api/target/doctor-registry-api-1.0.0.jar /app/doctor-registry-api.jar
 USER 10002
 EXPOSE 8080 8081
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-jar", "/app/doctor-registry-api.jar"]
+ENTRYPOINT ["java", "-Xms48m", "-Xmx96m", "-XX:MaxMetaspaceSize=64m", "-jar", "/app/doctor-registry-api.jar"]

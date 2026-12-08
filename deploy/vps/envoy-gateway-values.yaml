@@ -1,0 +1,20 @@
+deployment:
+  envoyGateway:
+    replicas: 1
+    resources:
+      requests:
+        cpu: 100m
+        memory: 192Mi
+      limits:
+        cpu: 1
+        memory: 384Mi
+certgen:
+  job:
+    pod:
+      resources:
+        requests:
+          cpu: 25m
+          memory: 32Mi
+        limits:
+          cpu: 200m
+          memory: 128Mi

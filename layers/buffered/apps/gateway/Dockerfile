@@ -1,7 +1,10 @@
 FROM node:24-alpine AS frontend
 WORKDIR /frontend
+ARG VITE_KEYCLOAK_URL
+ENV VITE_KEYCLOAK_URL=${VITE_KEYCLOAK_URL}
 COPY layers/buffered/apps/gateway/frontend/package.json ./package.json
-RUN npm install
+COPY layers/buffered/apps/gateway/frontend/package-lock.json ./package-lock.json
+RUN npm ci --no-audit --no-fund
 COPY layers/buffered/apps/gateway/frontend/ ./
 RUN npm run build
 
@@ -20,4 +23,4 @@ WORKDIR /app
 COPY --from=build /workspace/layers/buffered/apps/gateway/target/gateway-1.0.0.jar /app/gateway.jar
 USER 10001
 EXPOSE 8080 8081
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-jar", "/app/gateway.jar"]
+ENTRYPOINT ["java", "-Xms64m", "-Xmx128m", "-XX:MaxMetaspaceSize=96m", "-jar", "/app/gateway.jar"]

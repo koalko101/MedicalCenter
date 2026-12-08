@@ -1,0 +1,6 @@
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata: {name: disabled-for-single-vps}
+spec:
+  minReplicaCount: 1
+  maxReplicaCount: 1

@@ -18,8 +18,18 @@ for command in docker minikube kubectl openssl age-keygen jq curl; do
   }
 done
 
-minikube start --kubernetes-version=v1.36.0 --cpus=6 --memory=10240 --disk-size=60g
+total_memory_mib=$(awk '/MemTotal:/ {print int($2/1024)}' /proc/meminfo)
+cpu_count=$(nproc)
+minikube_memory_mib=5500
+(( total_memory_mib - 2048 < minikube_memory_mib )) && minikube_memory_mib=$((total_memory_mib - 2048))
+(( cpu_count > 4 )) && cpu_count=4
+(( cpu_count >= 2 && minikube_memory_mib >= 4600 )) || {
+  printf 'Need at least 2 CPUs and enough RAM to leave 2 GiB for the host.\n' >&2
+  exit 1
+}
+minikube start --driver=docker --kubernetes-version=v1.36.0 --cpus="$cpu_count" --memory="${minikube_memory_mib}mb" --disk-size=60g
 minikube addons enable metrics-server
+bash deploy/lib/ensure-frontend-lock.sh
 docker compose --profile backup-build build
 
 images=(

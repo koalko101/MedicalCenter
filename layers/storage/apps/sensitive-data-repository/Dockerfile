@@ -12,4 +12,4 @@ WORKDIR /app
 COPY --from=build /workspace/layers/storage/apps/sensitive-data-repository/target/sensitive-data-repository-1.0.0.jar /app/storage.jar
 USER 10003
 EXPOSE 8080 8081
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-jar", "/app/storage.jar"]
+ENTRYPOINT ["java", "-Xms96m", "-Xmx192m", "-XX:MaxMetaspaceSize=96m", "-jar", "/app/storage.jar"]

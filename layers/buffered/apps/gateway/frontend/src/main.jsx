@@ -10,7 +10,7 @@ const host = window.location.hostname;
 const pagePort = window.location.port;
 const keycloakPort = pagePort === '8082' ? '8080' : pagePort === '30080' ? '30081' : pagePort;
 const keycloak = new Keycloak({
-  url: `${window.location.protocol}//${host}${keycloakPort ? `:${keycloakPort}` : ''}`,
+  url: import.meta.env.VITE_KEYCLOAK_URL || `${window.location.protocol}//${host}${keycloakPort ? `:${keycloakPort}` : ''}`,
   realm: 'clinic',
   clientId: 'clinic-frontend',
 });
@@ -33,6 +33,8 @@ function localDate(value) {
 
 function App() {
   const [user, setUser] = React.useState(null);
+  const [isRegistrar, setIsRegistrar] = React.useState(false);
+  const [requests, setRequests] = React.useState([]);
   const [doctors, setDoctors] = React.useState([]);
   const [selectedDoctor, setSelectedDoctor] = React.useState('');
   const [selectedDate, setSelectedDate] = React.useState(localDate(Date.now() + 86400000));
@@ -68,6 +70,12 @@ function App() {
     window.setTimeout(() => setNotice(''), 5000);
   };
 
+  const refreshRequests = React.useCallback(async () => {
+    if (!keycloak.authenticated || !isRegistrar) return;
+    try { setRequests(await authFetch('/api/v1/tickets/registrar/requests')); }
+    catch (error) { showNotice(error.message, 'error'); }
+  }, [authFetch, isRegistrar]);
+
   const refreshAppointments = React.useCallback(async () => {
     if (!keycloak.authenticated) return;
     try { setAppointments(await authFetch('/api/v1/tickets/mine')); }
@@ -88,7 +96,10 @@ function App() {
       const requestedDoctor = new URLSearchParams(window.location.search).get('doctorId');
       const doctor = catalog.find(item => String(item.id) === requestedDoctor) || catalog[0];
       if (doctor) setSelectedDoctor(String(doctor.id));
-      if (authenticated) setUser(keycloak.tokenParsed?.name || keycloak.tokenParsed?.preferred_username || 'Пациент');
+      if (authenticated) {
+        setUser(keycloak.tokenParsed?.name || keycloak.tokenParsed?.preferred_username || 'Пациент');
+        setIsRegistrar(keycloak.tokenParsed?.realm_access?.roles?.includes('REGISTRAR') || false);
+      }
     }).catch(error => showNotice(error.message || 'Не удалось подключиться к сервису входа', 'error'))
       .finally(() => active && setLoading(false));
     return () => { active = false; };
@@ -106,25 +117,35 @@ function App() {
   }, [selectedDoctor, selectedDate]);
 
   React.useEffect(() => { if (user) refreshAppointments(); }, [user, refreshAppointments]);
+  React.useEffect(() => { if (isRegistrar) refreshRequests(); }, [isRegistrar, refreshRequests]);
 
   async function signIn() {
     await keycloak.login({ redirectUri: window.location.href });
   }
 
-  async function book() {
+  async function requestAppointment() {
     if (!selectedDoctor || !selectedSlot) return;
     setBusy(true);
     try {
       await authFetch('/api/v1/tickets', {
         method: 'POST', body: JSON.stringify({ doctorId: selectedDoctor, appointmentAt: selectedSlot }),
       });
-      showNotice('Вы записаны. Визит добавлен в ваши записи.');
+      showNotice('Заявка отправлена. Регистратор свяжется с вами для подтверждения времени.');
       setSelectedSlot('');
-      const [nextSlots] = await Promise.all([
-        fetch(`/api/v1/public/doctors/${encodeURIComponent(selectedDoctor)}/slots?date=${encodeURIComponent(selectedDate)}`).then(response => response.json()),
-        refreshAppointments(),
-      ]);
-      setSlots(nextSlots);
+      await refreshAppointments();
+      await refreshRequests();
+    } catch (error) { showNotice(error.message, 'error'); }
+    finally { setBusy(false); }
+  }
+
+  async function confirmRequest(request) {
+    setBusy(true);
+    try {
+      await authFetch(`/api/v1/tickets/registrar/${request.id}/confirm`, {
+        method: 'POST', body: JSON.stringify({ appointmentAt: request.appointmentAt }),
+      });
+      showNotice('Приём подтверждён.');
+      await Promise.all([refreshRequests(), refreshAppointments()]);
     } catch (error) { showNotice(error.message, 'error'); }
     finally { setBusy(false); }
   }
@@ -185,12 +206,20 @@ function App() {
             <div className="step-heading second"><span>3</span><div><h3>Подберите время</h3><p>{selectedDate ? `Свободные часы на ${dateLabel.format(new Date(`${selectedDate}T12:00:00`))}` : 'Сначала выберите дату'}</p></div></div>
             {slots.length ? <div className="slot-grid">{slots.map(slot => <Button key={slot} theme={selectedSlot === slot ? 'primary pill' : 'tertiary pill'} onClick={() => setSelectedSlot(slot)}>{new Intl.DateTimeFormat('ru-RU', { timeZone: zone, hour: '2-digit', minute: '2-digit' }).format(new Date(slot))}</Button>)}</div>
               : <div className="empty-slot">{selectedDate ? 'На этот день свободного времени нет. Выберите другую дату.' : 'Выберите дату, чтобы увидеть свободное время.'}</div>}
-            <div className="booking-footer"><span>Время указано по Минску</span><Button theme="primary pill large" disabled={!selectedSlot || busy} onClick={user ? book : signIn}>{!user ? 'Войдите для записи' : busy ? 'Сохраняем…' : 'Подтвердить запись'} <span>↗</span></Button></div>
+            <div className="booking-footer"><span>Время указано по Минску</span><Button theme="primary pill large" disabled={!selectedSlot || busy} onClick={user ? requestAppointment : signIn}>{!user ? 'Войдите для записи' : busy ? 'Сохраняем…' : 'Записаться'} <span>↗</span></Button></div>
             {!user && <div className="login-hint">Чтобы сохранить запись, войдите через учётную запись пациента.</div>}
           </div>
           <aside className="booking-aside"><span className="aside-icon">✳</span><h3>Всё под контролем</h3><p>Запись появится в личном кабинете. При необходимости её можно отменить до начала приёма.</p><div className="aside-line"></div><p className="aside-small">Новые даты открываются на ближайшие 30 дней.</p></aside>
         </div>
       </section>
+
+      {isRegistrar && <section className="visits-section registrar-section" id="registrar-requests">
+        <div className="section-title"><div><span className="eyebrow">РАБОЧЕЕ МЕСТО</span><h2>Заявки на запись</h2></div><Button theme="tertiary pill" disabled={busy} onClick={refreshRequests}>Обновить</Button></div>
+        {requests.length ? <div className="visit-list">{requests.map(request => <article className="visit-card" key={request.id}>
+          <div className="visit-info"><h3>{doctorName(request.doctorId)}</h3><p>???????: {request.patientSubject} · ???????? ?????: {dateTimeLabel.format(new Date(request.appointmentAt))}</p></div>
+          <Button theme="primary pill" disabled={busy} onClick={() => confirmRequest(request)}>Подтвердить время</Button>
+        </article>)}</div> : <div className="no-visits"><div><h3>Новых заявок нет</h3></div></div>}
+      </section>}
 
       <section className="visits-section" id="my-visits">
         <div className="section-title"><div><span className="eyebrow">ЛИЧНЫЙ КАБИНЕТ</span><h2>Мои записи</h2></div>{user && <span className="count">{appointments.length} {appointments.length === 1 ? 'визит' : 'визитов'}</span>}</div>
@@ -198,11 +227,14 @@ function App() {
           : appointments.length ? <div className="visit-list">{appointments.map(appointment => {
             const future = new Date(appointment.appointmentAt).getTime() > Date.now();
             const booked = appointment.status === 'BOOKED';
-            return <article className={`visit-card ${booked ? '' : 'visit-cancelled'}`} key={appointment.id}>
+            const requested = appointment.status === 'REQUESTED';
+            return <article className={`visit-card ${appointment.status === 'CANCELLED' ? 'visit-cancelled' : ''}`} key={appointment.id}>
               <div className="visit-date"><span>{new Intl.DateTimeFormat('ru-RU', { timeZone: zone, day: '2-digit' }).format(new Date(appointment.appointmentAt))}</span><small>{new Intl.DateTimeFormat('ru-RU', { timeZone: zone, month: 'short' }).format(new Date(appointment.appointmentAt)).replace('.', '')}</small></div>
-              <div className="visit-info"><h3>{doctorName(appointment.doctorId)}</h3><p>{dateTimeLabel.format(new Date(appointment.appointmentAt))} · {booked ? 'Запись подтверждена' : 'Запись отменена'}</p></div>
-              {booked && <span className="visit-status">Подтверждена</span>}
-              {booked && future && <Button theme="tertiary error pill" disabled={busy} onClick={() => cancel(appointment)}>Отменить</Button>}
+              <div className="visit-info"><h3>{doctorName(appointment.doctorId)}</h3><p>{dateTimeLabel.format(new Date(appointment.appointmentAt))} \u00b7 {booked ? '\u041f\u0440\u0438\u0451\u043c \u043f\u043e\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0451\u043d' : requested ? '\u041e\u0436\u0438\u0434\u0430\u0435\u0442 \u043f\u043e\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043d\u0438\u044f \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0442\u043e\u0440\u043e\u043c' : '\u0417\u0430\u044f\u0432\u043a\u0430 \u043e\u0442\u043c\u0435\u043d\u0435\u043d\u0430'}</p></div>
+              {booked && <span className="visit-status">Подтверждён</span>}
+              {requested && <span className="visit-status visit-pending">Ожидает подтверждения</span>}
+              {booked && future && <Button theme="tertiary error pill" disabled={busy} onClick={() => cancel(appointment)}>????????</Button>}
+              {requested && <Button theme="tertiary error pill" disabled={busy} onClick={() => cancel(appointment)}>Отозвать заявку</Button>}
             </article>;
           })}</div> : <div className="no-visits"><span>✳</span><div><h3>Пока нет запланированных визитов</h3><p>Выберите специалиста и подходящее время — запись появится здесь.</p></div></div>}
       </section>

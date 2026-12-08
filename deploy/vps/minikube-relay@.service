@@ -1,0 +1,15 @@
+[Unit]
+Description=Med Center Minikube public port relay %i
+After=docker.service med-center-minikube.service
+Requires=docker.service med-center-minikube.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/sbin/med-center-minikube-relay %i
+Restart=always
+RestartSec=3
+User=root
+Environment=MINIKUBE_HOME=__MINIKUBE_HOME__
+
+[Install]
+WantedBy=multi-user.target

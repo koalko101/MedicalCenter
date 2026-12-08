@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.medical.gateway.dto.BookTicketRequest;
-import com.medical.gateway.dto.RegistrarBookTicketRequest;
+import com.medical.gateway.dto.AppointmentConfirmationRequest;
 import com.medical.gateway.dto.TicketDto;
 import com.medical.gateway.services.TicketService;
 
@@ -39,7 +39,7 @@ public class TicketController {
     public Mono<ResponseEntity<TicketDto>> bookForCurrentUser(
             @AuthenticationPrincipal Jwt jwt,
             @Valid @RequestBody BookTicketRequest request) {
-        return tickets.book(jwt.getSubject(), request.doctorId(), request.appointmentAt())
+        return tickets.request(jwt.getSubject(), request.doctorId(), request.appointmentAt())
                 .map(ticket -> ResponseEntity.created(URI.create("/api/v1/tickets/" + ticket.id())).body(ticket));
     }
 
@@ -53,9 +53,14 @@ public class TicketController {
         return tickets.cancel(jwt.getSubject(), ticketId);
     }
 
-    @PostMapping("/registrar")
-    public Mono<ResponseEntity<TicketDto>> bookForPatient(@Valid @RequestBody RegistrarBookTicketRequest request) {
-        return tickets.book(request.patientSubject(), request.doctorId(), request.appointmentAt())
-                .map(ticket -> ResponseEntity.status(HttpStatus.CREATED).body(ticket));
+    @GetMapping("/registrar/requests")
+    public Mono<List<TicketDto>> pendingRequests() {
+        return tickets.findRequests();
+    }
+
+    @PostMapping("/registrar/{ticketId}/confirm")
+    public Mono<TicketDto> confirmRequest(@PathVariable UUID ticketId,
+            @Valid @RequestBody AppointmentConfirmationRequest request) {
+        return tickets.confirmRequest(ticketId, request.appointmentAt());
     }
 }

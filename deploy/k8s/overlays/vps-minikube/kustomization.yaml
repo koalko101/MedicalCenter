@@ -1,0 +1,39 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../../../layers/buffered/k8s/overlays/cluster
+  - ../../../../layers/medical/k8s/overlays/cluster
+  - storage
+  - ../../../../layers/backup/k8s/base
+  - ../../../../layers/monitoring/k8s/base
+  - vault-raft.yaml
+  - gateway-class.yaml
+  - envoy-proxy.yaml
+  - public-gateway.yaml
+  - public-routes.yaml
+  - cluster-issuer.yaml
+patches:
+  - path: gateway-patch.yaml
+    target: {kind: Deployment, name: gateway}
+  - path: doctor-registry-patch.yaml
+    target: {kind: Deployment, name: doctor-registry-api}
+  - path: storage-patch.yaml
+    target: {kind: Deployment, name: sensitive-data-repository}
+  - path: keycloak-patch.yaml
+    target: {kind: Deployment, name: keycloak}
+  - path: gateway-postgres-patch.yaml
+    target: {kind: Deployment, name: gateway-postgres}
+  - path: keycloak-postgres-patch.yaml
+    target: {kind: Deployment, name: keycloak-postgres}
+  - path: medical-postgres-patch.yaml
+    target: {kind: Deployment, name: medical-postgres}
+  - path: storage-postgres-patch.yaml
+    target: {kind: Deployment, name: storage-postgres}
+  - path: autoscaling-patch.yaml
+    target: {kind: ScaledObject, name: sensitive-data-repository}
+  - path: autoscaling-patch.yaml
+    target: {kind: ScaledObject, name: doctor-registry-api}
+  - path: autoscaling-patch.yaml
+    target: {kind: ScaledObject, name: gateway}
+  - path: backup-patch.yaml
+    target: {kind: CronJob, name: medical-backup, namespace: backup}

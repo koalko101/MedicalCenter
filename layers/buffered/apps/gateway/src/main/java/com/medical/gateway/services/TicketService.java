@@ -37,10 +37,10 @@ public class TicketService {
         this.doctors = doctors;
     }
 
-    public Mono<TicketDto> book(String patientSubject, String doctorId, Instant appointmentAt) {
+    public Mono<TicketDto> request(String patientSubject, String doctorId, Instant appointmentAt) {
         if (!isBookableSlot(appointmentAt)) {
             return Mono.error(new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Выберите свободное время из расписания"));
+                    "Выберите время из расписания"));
         }
 
         TicketEntity entity = new TicketEntity();
@@ -48,7 +48,7 @@ public class TicketService {
         entity.setPatientSubject(patientSubject);
         entity.setDoctorId(doctorId);
         entity.setAppointmentAt(appointmentAt);
-        entity.setStatus("BOOKED");
+        entity.setStatus("REQUESTED");
         entity.setCreatedAt(Instant.now());
 
         return doctors.findPublished()
@@ -59,13 +59,39 @@ public class TicketService {
                         return Mono.error(new ResponseStatusException(HttpStatus.NOT_FOUND,
                                 "Врач не найден или не принимает запись"));
                     }
-                    return tickets.existsByDoctorIdAndAppointmentAtAndStatus(doctorId, appointmentAt, "BOOKED")
+                    return tickets.save(entity)
+                            .flatMap(saved -> cache.evict(patientSubject).thenReturn(TicketDto.from(saved)));
+                });
+    }
+
+    public Mono<List<TicketDto>> findRequests() {
+        return tickets.findAllByStatusOrderByCreatedAtAsc("REQUESTED")
+                .map(TicketDto::from).collectList();
+    }
+
+    public Mono<TicketDto> confirmRequest(UUID ticketId, Instant appointmentAt) {
+        if (!isBookableSlot(appointmentAt)) {
+            return Mono.error(new ResponseStatusException(HttpStatus.BAD_REQUEST, "Выберите время из расписания"));
+        }
+        return tickets.findById(ticketId)
+                .switchIfEmpty(Mono.error(new ResponseStatusException(HttpStatus.NOT_FOUND, "Заявка не найдена")))
+                .flatMap(ticket -> {
+                    if (!"REQUESTED".equals(ticket.getStatus())) {
+                        return Mono.error(new ResponseStatusException(HttpStatus.CONFLICT, "Заявка уже обработана"));
+                    }
+                    return tickets.existsByDoctorIdAndAppointmentAtAndStatus(
+                                    ticket.getDoctorId(), appointmentAt, "BOOKED")
                             .flatMap(occupied -> occupied
                                     ? Mono.error(new ResponseStatusException(HttpStatus.CONFLICT,
                                             "Это время уже занято. Выберите другое"))
-                                    : tickets.save(entity)
-                                            .flatMap(saved -> cache.evict(patientSubject)
-                                                    .thenReturn(TicketDto.from(saved))));
+                                    : Mono.just(ticket))
+                            .flatMap(request -> {
+                                request.setAppointmentAt(appointmentAt);
+                                request.setStatus("BOOKED");
+                                return tickets.save(request)
+                                        .flatMap(saved -> cache.evict(saved.getPatientSubject())
+                                                .thenReturn(TicketDto.from(saved)));
+                            });
                 });
     }
 
@@ -129,7 +155,7 @@ public class TicketService {
                     if ("CANCELLED".equals(ticket.getStatus())) {
                         return Mono.error(new ResponseStatusException(HttpStatus.CONFLICT, "Запись уже отменена"));
                     }
-                    if (!ticket.getAppointmentAt().isAfter(Instant.now())) {
+                    if ("BOOKED".equals(ticket.getStatus()) && !ticket.getAppointmentAt().isAfter(Instant.now())) {
                         return Mono.error(new ResponseStatusException(HttpStatus.CONFLICT,
                                 "Прошедшую запись отменить нельзя"));
                     }

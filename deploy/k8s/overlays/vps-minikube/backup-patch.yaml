@@ -1,0 +1,14 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata: {name: medical-backup, namespace: backup}
+spec:
+  suspend: true
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          containers:
+            - name: backup
+              resources:
+                requests: {cpu: 100m, memory: 128Mi}
+                limits: {cpu: "1", memory: 512Mi}

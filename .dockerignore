@@ -1,0 +1,12 @@
+.git
+.vscode
+.env
+.env.*
+**/target
+**/node_modules
+**/secrets
+**/*.log
+*.docx
+*.doc
+README.md
+diagrams
