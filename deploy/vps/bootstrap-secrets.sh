@@ -8,7 +8,7 @@ envfile="${1:-$root/deploy/vps/.env}"
 set -a
 source "$envfile"
 set +a
-for key in DOMAIN GATEWAY_DB_PASSWORD KEYCLOAK_DB_PASSWORD MEDICAL_DB_PASSWORD STORAGE_DB_PASSWORD KEYCLOAK_ADMIN_PASSWORD GRAFANA_ADMIN_PASSWORD DOCTOR_REGISTRY_CLIENT_SECRET STORAGE_VAULT_TOKEN BACKUP_VAULT_TOKEN STORAGE_S3_ACCESS_KEY STORAGE_S3_SECRET_KEY BACKUP_S3_ACCESS_KEY BACKUP_S3_SECRET_KEY REGISTRAR_SUBJECT BACKUP_AGE_RECIPIENT; do
+for key in DOMAIN GATEWAY_DB_PASSWORD KEYCLOAK_DB_PASSWORD MEDICAL_DB_PASSWORD STORAGE_DB_PASSWORD KEYCLOAK_ADMIN_PASSWORD GRAFANA_ADMIN_PASSWORD DOCTOR_REGISTRY_CLIENT_SECRET STORAGE_VAULT_TOKEN BACKUP_VAULT_TOKEN STORAGE_S3_ACCESS_KEY STORAGE_S3_SECRET_KEY BACKUP_S3_ACCESS_KEY BACKUP_S3_SECRET_KEY BACKUP_AGE_RECIPIENT; do
   val="${!key:-}"
   [[ -n "$val" && "$val" != replace-* && "$val" != *example.org* && "$val" != *replace_with* ]] || { echo "Set a real value for $key in $envfile." >&2; exit 1; }
 done
@@ -28,7 +28,7 @@ MEDICAL_DB_USER=medical
 STORAGE_DB_USER=storage
 S3_ENDPOINT=http://seaweedfs.med-center.svc.cluster.local:8333
 VAULT_ADDR=http://vault.med-center.svc.cluster.local:8200
-envfile_write "$tmp/gateway.env" postgres-username GATEWAY_DB_USER postgres-password GATEWAY_DB_PASSWORD registrar-subject REGISTRAR_SUBJECT
+envfile_write "$tmp/gateway.env" postgres-username GATEWAY_DB_USER postgres-password GATEWAY_DB_PASSWORD
 envfile_write "$tmp/keycloak.env" postgres-username KEYCLOAK_DB_USER postgres-password KEYCLOAK_DB_PASSWORD admin-username KEYCLOAK_ADMIN admin-password KEYCLOAK_ADMIN_PASSWORD
 envfile_write "$tmp/medical.env" postgres-username MEDICAL_DB_USER postgres-password MEDICAL_DB_PASSWORD
 envfile_write "$tmp/storage.env" postgres-username STORAGE_DB_USER postgres-password STORAGE_DB_PASSWORD vault-token STORAGE_VAULT_TOKEN s3-access-key STORAGE_S3_ACCESS_KEY s3-secret-key STORAGE_S3_SECRET_KEY

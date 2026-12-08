@@ -7,7 +7,6 @@ import java.util.Map;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.convert.converter.Converter;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
@@ -50,8 +49,7 @@ public class SecurityConfig {
     }
 
     @Bean
-    Converter<Jwt, Mono<AbstractAuthenticationToken>> roleConverter(
-            @Value("${app.security.registrar-subject:}") String registrarSubject) {
+    Converter<Jwt, Mono<AbstractAuthenticationToken>> roleConverter() {
         JwtGrantedAuthoritiesConverter scopeConverter = new JwtGrantedAuthoritiesConverter();
         return jwt -> {
             List<GrantedAuthority> authorities = new ArrayList<>();
@@ -66,8 +64,6 @@ public class SecurityConfig {
                 roles.stream()
                         .filter(String.class::isInstance)
                         .map(String.class::cast)
-                        .filter(role -> !"REGISTRAR".equalsIgnoreCase(role)
-                                || (!registrarSubject.isBlank() && registrarSubject.equals(jwt.getSubject())))
                         .map(role -> new SimpleGrantedAuthority("ROLE_" + role.toUpperCase()))
                         .forEach(authorities::add);
             }

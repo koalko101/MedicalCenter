@@ -40,7 +40,6 @@ services:
       VALKEY_HOST: buffered-valkey
       KEYCLOAK_ISSUER_URI: http://localhost:8080/realms/clinic
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/clinic/protocol/openid-connect/certs
-      REGISTRAR_SUBJECT: ${REGISTRAR_SUBJECT:-}
       APP_SECURITY_CSRF_ENABLED: ${APP_SECURITY_CSRF_ENABLED:-false}
     ports:
       - "127.0.0.1:8082:8080"

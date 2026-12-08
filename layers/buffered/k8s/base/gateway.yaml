@@ -58,12 +58,6 @@ spec:
               value: http://keycloak:8080/realms/clinic
             - name: KEYCLOAK_JWK_SET_URI
               value: http://keycloak:8080/realms/clinic/protocol/openid-connect/certs
-            - name: REGISTRAR_SUBJECT
-              valueFrom:
-                secretKeyRef:
-                  name: gateway-secrets
-                  key: registrar-subject
-                  optional: true
             - name: APP_SECURITY_CSRF_ENABLED
               value: "false"
           startupProbe:

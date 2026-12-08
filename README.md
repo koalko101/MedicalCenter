@@ -90,11 +90,9 @@ mvn -pl layers/medical/apps/trusted-app -am javafx:run
   `/appointments`, выберите опубликованного врача, дату и свободное время. Там же
   отображаются личные записи и доступна отмена будущего приёма. При запуске через
   Docker Compose портал доступен по адресу `http://localhost:8082/appointments`.
-- **Регистратор:** в Admin Console войдите под `KEYCLOAK_ADMIN` из `.env`, откройте
-  realm `clinic`, создайте пользователя и назначьте realm role `REGISTRAR`. Скопируйте
-  его User ID (`sub`) в `REGISTRAR_SUBJECT` в `.env` и повторно выполните
-  `bash layers/buffered/k8s/overlays/minikube/deploy.sh`. Gateway разрешает запись
-  только этому subject через `POST /api/v1/tickets/registrar`.
+- **Регистратор:** в Admin Console Keycloak откройте realm `clinic`, создайте отдельную учётную запись для каждого сотрудника и назначьте ей realm role `REGISTRAR`. Gateway разрешает операции регистратора всем пользователям с этой ролью; `REGISTRAR_SUBJECT` больше не используется.
+  Чтобы разрешить только одну активную сессию регистратора, настройте в Keycloak Browser flow условный subflow для realm role `REGISTRAR`. Добавьте обязательный `User Session Count Limiter` после проверки учётных данных, установите лимит сессий realm `1`, лимит клиента `0` и поведение `Deny new session`. Оставьте ограничитель внутри subflow для роли, чтобы не ограничивать пациентов. Keycloak рекомендует не размещать ограничитель на верхнем уровне Browser flow из-за повторной аутентификации через SSO cookie.
+  Второй вход с теми же учётными данными будет отклонён, пока активная сессия не завершится. У каждого регистратора должна быть своя учётная запись; не используйте общий пароль.
 - **Врач:** отдельной формы создания профиля нет. Администратор Keycloak назначает
   своей учётной записи realm role `MEDICAL_ADMIN`, затем вызывает защищённый
   `POST /api/v1/doctors` с токеном audience `doctor-registry-api`. API создаёт врача
@@ -145,7 +143,7 @@ Production overlay читает Kubernetes Secrets и не содержит Secr
 
 | Namespace | Secret | Ключи |
 |---|---|---|
-| `med-center` | `gateway-secrets` | `postgres-username`, `postgres-password`, `registrar-subject` |
+| `med-center` | `gateway-secrets` | `postgres-username`, `postgres-password` |
 | `med-center` | `keycloak-secrets` | `postgres-username`, `postgres-password`, `admin-username`, `admin-password` |
 | `med-center` | `medical-secrets` | `postgres-username`, `postgres-password` |
 | `med-center` | `doctor-registry-secrets` | `client-secret` |
