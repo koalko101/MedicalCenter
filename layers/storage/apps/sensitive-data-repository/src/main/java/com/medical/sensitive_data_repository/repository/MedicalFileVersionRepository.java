@@ -1,7 +1,5 @@
 package com.medical.sensitive_data_repository.repository;
 
-import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.r2dbc.core.DatabaseClient;

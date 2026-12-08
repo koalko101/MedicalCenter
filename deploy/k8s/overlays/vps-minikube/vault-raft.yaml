@@ -27,8 +27,14 @@ spec:
       containers:
         - name: vault
           image: hashicorp/vault:1.18
+          # Bypass the image entrypoint's setcap step, which LXC blocks. mlock
+          # is disabled in config.hcl, so the Vault binary can run directly.
+          command: [/bin/vault]
           args: [server, -config=/etc/vault/config.hcl]
-          env: [{name: VAULT_ADDR, value: http://127.0.0.1:8200}]
+          env:
+            - {name: VAULT_ADDR, value: http://127.0.0.1:8200}
+            # LXC blocks CAP_SETFCAP; mlock is already disabled in config.hcl.
+            - {name: SKIP_SETCAP, value: "true"}
           ports: [{name: api, containerPort: 8200}]
           resources: {requests: {cpu: 100m, memory: 128Mi}, limits: {cpu: "1", memory: 256Mi}}
           readinessProbe:
