@@ -9,7 +9,7 @@ source "$envfile"
 set +a
 profile="${MINIKUBE_PROFILE:-minikube}"
 if ! command -v kubectl >/dev/null 2>&1; then
-  kubectl() { minikube -p "$profile" kubectl -- "$@"; }
+  kubectl() { minikube -p "${MINIKUBE_PROFILE:-minikube}" kubectl -- "$@"; }
   export -f kubectl
 fi
 bash deploy/vps/check.sh
