@@ -13,7 +13,7 @@ envoy_gateway_version="v1.10.0"
 cert_manager_version="v1.21.3"
 
 repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-envoy_values=(--version "$envoy_gateway_version" --namespace envoy-gateway-system --create-namespace)
+envoy_values=(--skip-crds --version "$envoy_gateway_version" --namespace envoy-gateway-system --create-namespace)
 cert_manager_values=(--version "$cert_manager_version" --namespace cert-manager --create-namespace --set crds.enabled=true --set config.gatewayAPI.enabled=true)
 if [[ "${MED_CENTER_DEPLOY_PROFILE:-}" == "vps-minikube" ]]; then
   envoy_values+=(--values "$repo_root/deploy/vps/envoy-gateway-values.yaml")
