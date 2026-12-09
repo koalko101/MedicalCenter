@@ -1,89 +1,263 @@
 :root {
+  --clinic-ink: #172b2b;
+  --clinic-muted: #6d7b78;
+  --clinic-line: #dce4df;
+  --clinic-paper: #f6f7f4;
   --clinic-green: #174b3c;
-  --clinic-ink: #1d2939;
-  --clinic-muted: #667085;
-  --clinic-border: #d0d5dd;
-  --clinic-surface: #ffffff;
-  --clinic-background: #f5f7fa;
+  --clinic-green-hover: #103c30;
+  --clinic-soft-green: #e6eee8;
+  --pf-v5-global--primary-color--100: var(--clinic-green);
+  --pf-v5-global--primary-color--200: var(--clinic-green-hover);
 }
 
 html,
 body {
   min-height: 100%;
-  background: var(--clinic-background);
+  margin: 0;
+  background: var(--clinic-paper);
   color: var(--clinic-ink);
-  font-family: "Inter", "Segoe UI", Arial, sans-serif;
+  font-family: "Segoe UI", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
 
-body {
-  background-image: radial-gradient(ellipse at top, #eaf2ff 0, var(--clinic-background) 55%);
+body,
+body.login-pf {
+  background-color: var(--clinic-paper);
+  background-image: radial-gradient(ellipse at 50% 0, #e6eee8 0, var(--clinic-paper) 58%);
 }
 
-#kc-header-wrapper {
+.pf-v5-c-login {
+  display: grid;
+  min-height: 100vh;
+  box-sizing: border-box;
+  place-items: center;
+  padding: 48px 20px;
+  background: transparent;
+}
+
+.pf-v5-c-login__container {
+  display: block;
+  width: min(100%, 440px);
+  max-width: 440px;
+}
+
+.pf-v5-c-login__main,
+.pf-v5-c-login__main-body,
+.pf-v5-c-login__main-header,
+.pf-v5-c-login__main-footer {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.pf-v5-c-login__main-header {
+  margin: 0 0 20px;
+}
+
+.pf-v5-c-login__main-body {
+  padding: 30px;
+  border: 1px solid #e8ede9;
+  border-radius: 24px;
+  background: #fff;
+  box-shadow: 0 20px 60px rgb(23 75 60 / 9%);
+}
+
+.pf-v5-c-login__main-footer {
+  margin-top: 18px;
+  text-align: center;
+}
+
+.clinic-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
   color: var(--clinic-ink);
-  font-size: 1.15rem;
+}
+
+.clinic-brand__mark {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border-radius: 15px;
+  background: var(--clinic-green);
+  color: #fff;
+  font-size: 32px;
+  font-weight: 300;
+  line-height: 1;
+}
+
+.clinic-brand__text strong,
+.clinic-brand__text small {
+  display: block;
+}
+
+.clinic-brand__text strong {
+  font-size: 16px;
+  letter-spacing: -.4px;
+}
+
+.clinic-brand__text small {
+  margin-top: 4px;
+  color: var(--clinic-muted);
+  font-size: 8px;
+  letter-spacing: 1.5px;
+}
+
+.clinic-login-title {
+  margin: 0;
+  color: var(--clinic-ink);
+  font-size: 25px;
   font-weight: 650;
-  letter-spacing: -0.02em;
-  text-transform: none;
+  letter-spacing: -.8px;
+  line-height: 1.2;
 }
 
-.kcFormCardClass,
-#kc-content-wrapper {
-  border-radius: 14px;
+.clinic-login-intro {
+  margin: 8px 0 24px;
+  color: var(--clinic-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+#kc-form-login .pf-c-form__group,
+#kc-form-login .pf-v5-c-form__group {
+  margin: 0 0 18px;
+}
+
+#kc-form-login label {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--clinic-ink);
+  font-size: 12px;
+  font-weight: 650;
 }
 
 #kc-form-login input[type="text"],
 #kc-form-login input[type="password"],
-#kc-form-login input[type="submit"] {
+#kc-form-login input[type="email"] {
+  display: block;
   box-sizing: border-box;
   width: 100%;
-}
-
-.card-pf,
-#kc-form-wrapper {
-  background: var(--clinic-surface);
-  border: 1px solid #e4e7ec;
-  border-radius: 14px;
-  box-shadow: 0 12px 32px rgb(16 24 40 / 8%);
-}
-
-input[type="text"],
-input[type="password"],
-input[type="email"],
-input[type="tel"] {
-  min-height: 44px;
-  border: 1px solid var(--clinic-border);
-  border-radius: 8px;
+  min-height: 49px;
+  padding: 0 14px;
+  border: 1px solid var(--clinic-line);
+  border-radius: 13px;
+  outline: 0;
+  background: #fff;
   box-shadow: none;
   color: var(--clinic-ink);
+  font: inherit;
+  font-size: 14px;
+  transition: border-color .18s ease, box-shadow .18s ease;
 }
 
-input:focus {
-  border-color: var(--clinic-green);
-  box-shadow: 0 0 0 3px rgb(23 75 60 / 16%);
-  outline: 0;
+#kc-form-login input:focus {
+  border-color: #80aa94;
+  box-shadow: 0 0 0 4px rgb(23 75 60 / 10%);
 }
 
-input[type="submit"],
-.pf-c-button.pf-m-primary {
-  min-height: 44px;
+#kc-form-login input[type="checkbox"] {
+  accent-color: var(--clinic-green);
+}
+
+#kc-form-login .pf-c-form__group:has(#rememberMe),
+#kc-form-login .pf-v5-c-form__group:has(#rememberMe) {
+  margin-top: -3px;
+}
+
+#kc-form-login label:has(#rememberMe) {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--clinic-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+#kc-form-login input[type="submit"] {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 49px;
+  margin-top: 4px;
   border: 0;
   border-radius: 999px;
   background: var(--clinic-green);
   box-shadow: none;
-  font-weight: 600;
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  transition: transform .18s ease, background-color .18s ease;
 }
 
-input[type="submit"]:hover,
-.pf-c-button.pf-m-primary:hover {
-  background: #103c30;
+#kc-form-login input[type="submit"]:hover {
+  transform: translateY(-1px);
+  background: var(--clinic-green-hover);
 }
 
-a {
-  color: #075ec9;
+#kc-form-login a,
+#kc-registration-container a,
+.pf-v5-c-login a {
+  color: var(--clinic-green);
+  font-size: 12px;
+  font-weight: 650;
+  text-decoration: none;
 }
 
-.pf-c-alert,
-.alert {
-  border-radius: 8px;
+#kc-form-login a:hover,
+#kc-registration-container a:hover,
+.pf-v5-c-login a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+#kc-registration-container {
+  color: var(--clinic-muted);
+  font-size: 12px;
+}
+
+.pf-v5-c-alert,
+.alert,
+#kc-error-message {
+  border-radius: 13px;
+}
+
+.pf-v5-c-form__helper-text.pf-m-error,
+.pf-c-form__helper-text.pf-m-error {
+  display: block;
+  margin-top: 7px;
+  color: #a33d2b;
+  font-size: 12px;
+}
+
+@media (max-width: 520px) {
+  .pf-v5-c-login {
+    align-items: start;
+    padding: 34px 16px 24px;
+  }
+
+  .pf-v5-c-login__container {
+    width: 100%;
+  }
+
+  .pf-v5-c-login__main-body {
+    padding: 24px 20px;
+    border-radius: 21px;
+  }
+
+  .clinic-login-title {
+    font-size: 23px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+  }
 }

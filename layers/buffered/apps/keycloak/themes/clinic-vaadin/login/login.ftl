@@ -1,10 +1,15 @@
 <#import "template.ftl" as layout>
 <@layout.registrationLayout displayMessage=!messagesPerField.existsError('username','password'); section>
   <#if section = "header">
-    ${msg("loginAccountTitle")}
+    <div class="clinic-brand">
+      <span class="clinic-brand__mark" aria-hidden="true">+</span>
+      <span class="clinic-brand__text"><strong>Medical Center</strong><small>МЕДИЦИНСКИЙ ЦЕНТР</small></span>
+    </div>
   <#elseif section = "form">
     <div id="kc-form-wrapper">
       <form id="kc-form-login" action="${url.loginAction}" method="post">
+        <h1 class="clinic-login-title">${msg("loginAccountTitle")}</h1>
+        <p class="clinic-login-intro">Войдите, чтобы продолжить и управлять записями.</p>
         <#if !(usernameHidden??)>
           <div class="pf-c-form__group">
             <label for="username">${msg("usernameOrEmail")}</label>

@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
-domain="${1:?Usage: configure-keycloak-client.sh example.org}"
 command -v jq >/dev/null || { echo 'jq is required.' >&2; exit 1; }
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 source "$root/deploy/lib/kubectl.sh"
@@ -8,6 +7,9 @@ if [[ -r "$root/deploy/vps/.env" ]]; then
   # shellcheck disable=SC1091
   source "$root/deploy/vps/.env"
 fi
+domain="${1:-${DOMAIN:-}}"
+[[ -n "$domain" ]] || { echo 'Set DOMAIN in deploy/vps/.env or pass the domain as the first argument.' >&2; exit 1; }
+[[ "$domain" =~ ^[A-Za-z0-9.-]+$ && "$domain" != .* && "$domain" != *. ]] || { echo 'DOMAIN must be a plain DNS name without a URL, wildcard or path.' >&2; exit 1; }
 admin_user="${KEYCLOAK_ADMIN:-admin}"
 pod="$(kubectl get pod -n med-center -l app=keycloak -o jsonpath='{.items[0].metadata.name}')"
 [[ -n "$pod" ]] || { echo 'Keycloak pod not found.' >&2; exit 1; }
