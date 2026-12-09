@@ -8,11 +8,7 @@ envfile="${1:-$root/deploy/vps/.env}"
 set -a
 source "$envfile"
 set +a
-if ! command -v kubectl >/dev/null 2>&1; then
-  command -v minikube >/dev/null 2>&1 || { echo 'kubectl and minikube are both required.' >&2; exit 1; }
-  profile="${MINIKUBE_PROFILE:-med-center-vps}"
-  kubectl() { minikube -p "$profile" kubectl -- "$@"; }
-fi
+source "$root/deploy/lib/kubectl.sh"
 for key in DOMAIN GATEWAY_DB_PASSWORD KEYCLOAK_DB_PASSWORD MEDICAL_DB_PASSWORD STORAGE_DB_PASSWORD KEYCLOAK_ADMIN_PASSWORD GRAFANA_ADMIN_PASSWORD DOCTOR_REGISTRY_CLIENT_SECRET STORAGE_VAULT_TOKEN BACKUP_VAULT_TOKEN STORAGE_S3_ACCESS_KEY STORAGE_S3_SECRET_KEY BACKUP_S3_ACCESS_KEY BACKUP_S3_SECRET_KEY BACKUP_AGE_RECIPIENT; do
   val="${!key:-}"
   [[ -n "$val" && "$val" != replace-* && "$val" != *example.org* && "$val" != *replace_with* ]] || { echo "Set a real value for $key in $envfile." >&2; exit 1; }
@@ -57,6 +53,12 @@ with open(sys.argv[1], "w", encoding="utf-8") as f: json.dump(doc, f)
 PY
 chmod 600 "$tmp/s3-config.json"
 kubectl create secret generic seaweedfs-config -n med-center --from-file=s3-config.json="$tmp/s3-config.json" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+if kubectl get deployment seaweedfs -n med-center >/dev/null 2>&1; then
+  kubectl rollout restart deployment/seaweedfs -n med-center >/dev/null
+fi
+if kubectl get deployment sensitive-data-repository -n med-center >/dev/null 2>&1; then
+  kubectl rollout restart deployment/sensitive-data-repository -n med-center >/dev/null
+fi
 if [[ "$STORAGE_VAULT_TOKEN" != bootstrap-pending && "$BACKUP_VAULT_TOKEN" != bootstrap-pending ]]; then
   kubectl patch cronjob medical-backup -n backup --type merge -p '{"spec":{"suspend":false}}' >/dev/null 2>&1 || true
 fi

@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
+root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
+source "$root/deploy/lib/kubectl.sh"
 kubectl get cronjob medical-backup -n backup >/dev/null
 if [[ "$(kubectl get cronjob medical-backup -n backup -o jsonpath='{.spec.suspend}')" == true ]]; then
   echo 'Backup job is suspended. Initialize/unseal Vault and add restricted Vault tokens first.' >&2

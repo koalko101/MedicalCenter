@@ -4,10 +4,10 @@ This profile runs the project on one VPS with an 8 GiB RAM target, Docker-driver
 
 ## Before starting
 
-1. Prepare a Linux VPS with Docker Engine, Minikube and Helm; run Docker as the deployment account. The full stack is designed for 4 vCPU, 8 GiB RAM and about 40 GiB of Minikube disk. An LXC container with fewer resources may start the cluster but can struggle to build images or keep every service ready. Maven and Java run in the project build containers; `age` and `age-keygen` are only needed on a separate trusted machine to create the backup key; `socat` is only needed for the optional public-port relay.
-2. Create `portal.<domain>`, `api.<domain>`, and `auth.<domain>` A records pointing to the VPS public IPv4. Allow inbound TCP 22, 80 and 443 in both the VPS firewall and provider firewall. Start with the ACME staging URL in `.env`; switch `ACME_SERVER` to `https://acme-v02.api.letsencrypt.org/directory` after the HTTP-01 flow works.
+1. Prepare a Linux VPS with Docker Engine, Minikube, Helm, `socat` and `jq`; run Docker as the deployment account. The full stack is designed for 4 vCPU, 8 GiB RAM and about 40 GiB of Minikube disk. An LXC container with fewer resources may start the cluster but can struggle to build images or keep every service ready. Maven and Java run in the project build containers; `age` and `age-keygen` are only needed on a separate trusted machine to create the backup key.
+2. Create three explicit A records, `portal.<domain>`, `api.<domain>`, and `auth.<domain>`, all pointing to the VPS public IPv4. A record for the apex domain or `www` does not cover these subdomains. Allow inbound TCP 22, 80 and 443 in both the VPS firewall and provider firewall. Start with the ACME staging URL in `.env`; switch `ACME_SERVER` to `https://acme-v02.api.letsencrypt.org/directory` after the HTTP-01 flow works.
 3. Generate an age identity on a separate trusted machine, retain the private key offline, and put only its `age1...` recipient in `.env`.
-4. Copy `.env.example` to `.env`, set unique random passwords and credentials, configure the registrar's Keycloak subject, Vault tokens (see Vault section), and update `VITE_KEYCLOAK_URL=https://auth.<domain>`. Keep this file private (`chmod 600`).
+4. Copy `.env.example` to `.env`, set unique random passwords and credentials, create a separate Keycloak account for each registrar and assign realm role `REGISTRAR`, configure Vault tokens (see Vault section), and set `VITE_KEYCLOAK_URL=https://auth.<domain>`. Keep this file private (`chmod 600`).
 5. If Helm is missing, install its official Linux binary in the deployment user's home directory (no `sudo` is needed): download a release archive from [the official Helm releases](https://github.com/helm/helm/releases), extract `linux-amd64/helm` to `~/.local/bin/helm`, then add `~/.local/bin` to `PATH`. From the repository root run `bash deploy/minikube-vps.sh`. By default, the script uses the dedicated profile `med-center-vps`; set `MINIKUBE_PROFILE` to use another profile. A new profile starts with containerd and Minikube's single-node bridge CNI, then the script waits for the node to become Ready before building/loading images and installing Gateway API dependencies. Set `MINIKUBE_CPUS`, `MINIKUBE_MEMORY_MIB` or `MINIKUBE_DISK_SIZE` to tune Minikube for the container's actual limits. The default disk size is 40 GiB. If `kubectl` is absent, the script uses `minikube kubectl` for the selected profile. For an LXC where Minikube requires `--force`, set `MINIKUBE_FORCE=true` when running the script; this skips Minikube's environment checks, so use it only after confirming Docker-in-LXC works.
 
 The host retains about 1.8 GiB RAM for Linux/Docker, and Minikube receives up to 5.5 GiB and 4 CPUs by default. Dockerfiles build the Java services with Maven, then the script loads those images into Minikube. PVC data and image layers share the Minikube disk. For LXC, the host operator controls device passthrough, nested container support, and public port mapping; the guest cannot enable missing host features itself. Confirm that TCP 80/443 can reach the container before expecting public HTTPS or ACME HTTP-01 to work.
@@ -20,18 +20,26 @@ Docker-driver node addresses are private bridge addresses. The `EnvoyProxy` uses
 sudo bash deploy/vps/install-systemd.sh
 ```
 
-Confirm `curl -I http://portal.<domain>` returns an HTTPS redirect. cert-manager can issue the ACME HTTP-01 certificate only after DNS resolves publicly and port 80 reaches the Gateway. Then configure the imported Keycloak web client with `bash deploy/vps/configure-keycloak-client.sh <domain>`, and verify endpoints with `bash deploy/vps/healthcheck.sh <domain>`. Watch `kubectl describe certificate -n med-center med-center-public-tls` if issuance stalls.
+Confirm `curl -I http://portal.<domain>` returns an HTTPS redirect. cert-manager can issue the ACME HTTP-01 certificate only after all three DNS records resolve publicly and port 80 reaches the Gateway. Then configure the imported Keycloak web client with `bash deploy/vps/configure-keycloak-client.sh <domain>`, and verify endpoints with `bash deploy/vps/healthcheck.sh <domain>`. Watch the certificate and challenges with `minikube -p med-center-vps kubectl -- describe certificate,challenge -n med-center` if issuance stalls.
+
+The public routes are `https://portal.<domain>` (patient portal), `https://api.<domain>` (authenticated API), and `https://auth.<domain>` (Keycloak). Grafana and management ports remain private. To view Grafana, run this on the VPS and keep it open:
+
+```bash
+minikube -p med-center-vps kubectl -- port-forward -n monitoring svc/grafana 3000:3000
+```
+
+Then create an SSH tunnel from your computer with `ssh -N -L 3000:127.0.0.1:3000 <user>@<vps-ip>` and open `http://localhost:3000`.
 
 ## Vault initialization and restricted tokens
 
 The Vault pod starts uninitialized and stays sealed after restart. The first run uses `STORAGE_VAULT_TOKEN=bootstrap-pending` and `BACKUP_VAULT_TOKEN=bootstrap-pending`; storage remains unready and the backup CronJob remains suspended until real restricted tokens are created. Initialize once and store the unseal material and initial root token outside the VPS. Do not copy root credentials into application Secrets. Unseal after initialization and after every restart:
 
 ```bash
-kubectl exec -n med-center vault-0 -- vault operator init -key-shares=1 -key-threshold=1
-kubectl exec -it -n med-center vault-0 -- vault operator unseal
+minikube -p med-center-vps kubectl -- exec -n med-center vault-0 -- vault operator init -key-shares=1 -key-threshold=1
+minikube -p med-center-vps kubectl -- exec -it -n med-center vault-0 -- vault operator unseal
 ```
 
-Use the initial root token interactively to enable KV v2 at `secret/`, create a storage policy limited to `secret/data/medical/cards/*` and `secret/metadata/medical/cards/*`, and a separate snapshot policy with read access only to `sys/storage/raft/snapshot`. Create separate service tokens, place them in `STORAGE_VAULT_TOKEN` and `BACKUP_VAULT_TOKEN` in `deploy/vps/.env`, then rerun `bash deploy/vps/bootstrap-secrets.sh`. The script resumes the backup CronJob once both tokens are no longer `bootstrap-pending`. Revoke the initial root token after confirming the restricted tokens work. Keep Vault unseal material and root credentials in the operator's offline password vault. Vault uses HTTP only inside the cluster; never publish port 8200.
+Use the initial root token interactively to enable KV v2 at `secret/`, create a storage policy limited to `secret/data/medical/cards/*` and `secret/metadata/medical/cards/*`, and a separate snapshot policy with read access only to `sys/storage/raft/snapshot`. Create separate service tokens, place them in `STORAGE_VAULT_TOKEN` and `BACKUP_VAULT_TOKEN` in `deploy/vps/.env`, then rerun `bash deploy/vps/bootstrap-secrets.sh`. The script updates Kubernetes Secrets, restarts the Storage API so it reads its new token, and resumes the backup CronJob once both tokens are no longer `bootstrap-pending`. Check it with `minikube -p med-center-vps kubectl -- rollout status deployment/sensitive-data-repository -n med-center --timeout=120s`. Revoke the initial root token after confirming the restricted tokens work. Keep Vault unseal material and root credentials in the operator's offline password vault. Vault uses HTTP only inside the cluster; never publish port 8200.
 
 ## Health, backup, restore
 

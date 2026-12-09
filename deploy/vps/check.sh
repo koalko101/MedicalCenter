@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 fail=0
-for tool in docker minikube helm openssl curl python3; do
+for tool in docker minikube helm openssl curl python3 jq socat; do
   command -v "$tool" >/dev/null 2>&1 || { echo "Missing required command: $tool" >&2; fail=1; }
 done
 [[ "$(uname -s)" == Linux ]] || { echo 'Ubuntu/Debian Linux is required.' >&2; fail=1; }

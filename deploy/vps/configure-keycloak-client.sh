@@ -3,6 +3,7 @@ set -euo pipefail
 domain="${1:?Usage: configure-keycloak-client.sh example.org}"
 command -v jq >/dev/null || { echo 'jq is required.' >&2; exit 1; }
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
+source "$root/deploy/lib/kubectl.sh"
 if [[ -r "$root/deploy/vps/.env" ]]; then
   # shellcheck disable=SC1091
   source "$root/deploy/vps/.env"

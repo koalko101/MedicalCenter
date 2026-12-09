@@ -59,6 +59,8 @@ management:
       group:
         readiness:
           include: readinessState,storageDependencies
+          show-components: always
+          show-details: always
   health:
     livenessstate:
       enabled: true

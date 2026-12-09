@@ -51,6 +51,12 @@ if grep -Eq '__DOMAIN__|__ACME_EMAIL__|__ACME_SERVER__|example\.org' "$rendered"
 kubectl apply --dry-run=client -f "$rendered" >/dev/null
 kubectl apply -f "$rendered"
 for ns in med-center backup monitoring; do
-  while IFS= read -r deployment; do kubectl rollout status "$deployment" -n "$ns" --timeout=12m; done < <(kubectl get deployments -n "$ns" -o name)
+  while IFS= read -r deployment; do
+    if [[ "$ns/$deployment" == "med-center/deployment.apps/sensitive-data-repository" ]]; then
+      echo 'Storage API waits for Vault initialization and unseal; finish the Vault section in deploy/vps/README.md, then rerun bootstrap-secrets.sh.'
+      continue
+    fi
+    kubectl rollout status "$deployment" -n "$ns" --timeout=12m
+  done < <(kubectl get deployments -n "$ns" -o name)
 done
 printf 'Manifests applied. Complete Vault bootstrap and public ingress checks described in deploy/vps/README.md.\n'
