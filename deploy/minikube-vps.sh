@@ -52,6 +52,11 @@ sed -i "s|__DOMAIN__|${DOMAIN}|g; s|__ACME_EMAIL__|${ACME_EMAIL}|g; s|__ACME_SER
 if grep -Eq '__DOMAIN__|__ACME_EMAIL__|__ACME_SERVER__|__DOCTOR_CATALOG_SEED_ENABLED__|example\.org' "$rendered"; then echo 'Unresolved placeholder remains in rendered manifests.' >&2; exit 1; fi
 kubectl apply --dry-run=client -f "$rendered" >/dev/null
 kubectl apply -f "$rendered"
+# Image tags stay stable between builds, so applying manifests alone does not
+# make Kubernetes replace pods with the newly loaded Minikube images.
+for deployment in gateway keycloak doctor-registry-api sensitive-data-repository; do
+  kubectl rollout restart "deployment/$deployment" -n med-center
+done
 for ns in med-center backup monitoring; do
   while IFS= read -r deployment; do
     if [[ "$ns/$deployment" == "med-center/deployment.apps/sensitive-data-repository" ]]; then
