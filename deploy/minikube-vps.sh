@@ -48,7 +48,7 @@ bash deploy/vps/bootstrap-secrets.sh "$envfile"
 rendered="$root/deploy/vps/.rendered.yaml"
 trap 'rm -f -- "$rendered"' EXIT
 kubectl kustomize --load-restrictor LoadRestrictionsNone deploy/k8s/overlays/vps-minikube > "$rendered"
-sed -i "s|__DOMAIN__|${DOMAIN}|g; s|__ACME_EMAIL__|${ACME_EMAIL}|g; s|__ACME_SERVER__|${ACME_SERVER}|g; s|__DOCTOR_CATALOG_SEED_ENABLED__|${DOCTOR_CATALOG_SEED_ENABLED}|g" "$rendered"
+sed -i "s|__DOMAIN__|${DOMAIN}|g; s|__ACME_EMAIL__|${ACME_EMAIL}|g; s|__ACME_SERVER__|${ACME_SERVER}|g; s|__DOCTOR_CATALOG_SEED_ENABLED__|\"${DOCTOR_CATALOG_SEED_ENABLED}\"|g" "$rendered"
 if grep -Eq '__DOMAIN__|__ACME_EMAIL__|__ACME_SERVER__|__DOCTOR_CATALOG_SEED_ENABLED__|example\.org' "$rendered"; then echo 'Unresolved placeholder remains in rendered manifests.' >&2; exit 1; fi
 kubectl apply --dry-run=client -f "$rendered" >/dev/null
 kubectl apply -f "$rendered"
