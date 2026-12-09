@@ -9,10 +9,17 @@ metadata:
 spec:
   gatewayClassName: eg
   listeners:
-    - name: portal-http
+    - name: site-http
       protocol: HTTP
       port: 80
-      hostname: portal.example.org
+      hostname: example.org
+      allowedRoutes:
+        namespaces:
+          from: Same
+    - name: www-http
+      protocol: HTTP
+      port: 80
+      hostname: www.example.org
       allowedRoutes:
         namespaces:
           from: Same
@@ -30,10 +37,22 @@ spec:
       allowedRoutes:
         namespaces:
           from: Same
-    - name: portal-https
+    - name: site-https
       protocol: HTTPS
       port: 443
-      hostname: portal.example.org
+      hostname: example.org
+      allowedRoutes:
+        namespaces:
+          from: Same
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - kind: Secret
+            name: med-center-public-tls
+    - name: www-https
+      protocol: HTTPS
+      port: 443
+      hostname: www.example.org
       allowedRoutes:
         namespaces:
           from: Same

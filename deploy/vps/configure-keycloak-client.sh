@@ -17,6 +17,6 @@ kubectl exec -it -n med-center "$pod" -- /opt/keycloak/bin/kcadm.sh config crede
 clients="$(kubectl exec -n med-center "$pod" -- /opt/keycloak/bin/kcadm.sh get clients -r clinic -q clientId=clinic-frontend)"
 client_id="$(printf '%s' "$clients" | jq -er '.[0].id')"
 kubectl exec -n med-center "$pod" -- /opt/keycloak/bin/kcadm.sh update "clients/$client_id" -r clinic \
-  -s "redirectUris=[\"https://portal.${domain}/*\"]" \
-  -s "webOrigins=[\"https://portal.${domain}\"]"
-echo "clinic-frontend now allows https://portal.${domain}/*"
+  -s "redirectUris=[\"https://${domain}/*\",\"https://www.${domain}/*\"]" \
+  -s "webOrigins=[\"https://${domain}\",\"https://www.${domain}\"]"
+echo "clinic-frontend now allows https://${domain}/* and https://www.${domain}/*"

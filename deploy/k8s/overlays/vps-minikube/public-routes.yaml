@@ -10,10 +10,12 @@ spec:
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
-metadata: {name: public-portal, namespace: med-center}
+metadata: {name: public-site, namespace: med-center}
 spec:
-  parentRefs: [{name: med-center-public, sectionName: portal-https}]
-  hostnames: [portal.__DOMAIN__]
+  parentRefs:
+    - {name: med-center-public, sectionName: site-https}
+    - {name: med-center-public, sectionName: www-https}
+  hostnames: [__DOMAIN__, www.__DOMAIN__]
   rules:
     - matches: [{path: {type: PathPrefix, value: /}}]
       backendRefs: [{name: gateway, port: 8080}]

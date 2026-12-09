@@ -1,13 +1,17 @@
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
-  name: public-portal
+  name: public-site
   namespace: med-center
 spec:
   parentRefs:
     - name: med-center-public
+      sectionName: site-https
+    - name: med-center-public
+      sectionName: www-https
   hostnames:
-    - portal.example.org
+    - example.org
+    - www.example.org
   rules:
     - matches:
         - path:
@@ -28,6 +32,7 @@ metadata:
 spec:
   parentRefs:
     - name: med-center-public
+      sectionName: api-https
   hostnames:
     - api.example.org
   rules:
@@ -60,6 +65,7 @@ metadata:
 spec:
   parentRefs:
     - name: med-center-public
+      sectionName: auth-https
   hostnames:
     - auth.example.org
   rules:
@@ -73,3 +79,25 @@ spec:
       timeouts:
         request: 60s
         backendRequest: 60s
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: public-http-redirect
+  namespace: med-center
+spec:
+  parentRefs:
+    - name: med-center-public
+      sectionName: site-http
+    - name: med-center-public
+      sectionName: www-http
+    - name: med-center-public
+      sectionName: api-http
+    - name: med-center-public
+      sectionName: auth-http
+  rules:
+    - filters:
+        - type: RequestRedirect
+          requestRedirect:
+            scheme: https
+            statusCode: 301
