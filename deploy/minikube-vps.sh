@@ -53,9 +53,11 @@ if grep -Eq '__DOMAIN__|__ACME_EMAIL__|__ACME_SERVER__|__DOCTOR_CATALOG_SEED_ENA
 kubectl apply --dry-run=client -f "$rendered" >/dev/null
 kubectl apply -f "$rendered"
 # Image tags stay stable between builds, so applying manifests alone does not
-# make Kubernetes replace pods with the newly loaded Minikube images.
-for deployment in gateway keycloak doctor-registry-api sensitive-data-repository; do
+# make Kubernetes replace pods with the newly loaded Minikube images. Restart
+# one memory-heavy workload at a time and wait before moving to the next one.
+for deployment in keycloak gateway doctor-registry-api; do
   kubectl rollout restart "deployment/$deployment" -n med-center
+  kubectl rollout status "deployment/$deployment" -n med-center --timeout=12m
 done
 for ns in med-center backup monitoring; do
   while IFS= read -r deployment; do
