@@ -1,5 +1,5 @@
 :root {
-  --clinic-blue: #1676f3;
+  --clinic-green: #174b3c;
   --clinic-ink: #1d2939;
   --clinic-muted: #667085;
   --clinic-border: #d0d5dd;
@@ -59,8 +59,8 @@ input[type="tel"] {
 }
 
 input:focus {
-  border-color: var(--clinic-blue);
-  box-shadow: 0 0 0 3px rgb(22 118 243 / 16%);
+  border-color: var(--clinic-green);
+  box-shadow: 0 0 0 3px rgb(23 75 60 / 16%);
   outline: 0;
 }
 
@@ -68,15 +68,15 @@ input[type="submit"],
 .pf-c-button.pf-m-primary {
   min-height: 44px;
   border: 0;
-  border-radius: 8px;
-  background: var(--clinic-blue);
+  border-radius: 999px;
+  background: var(--clinic-green);
   box-shadow: none;
   font-weight: 600;
 }
 
 input[type="submit"]:hover,
 .pf-c-button.pf-m-primary:hover {
-  background: #0c63d4;
+  background: #103c30;
 }
 
 a {
