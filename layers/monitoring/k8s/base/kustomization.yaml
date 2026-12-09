@@ -29,5 +29,3 @@ configMapGenerator:
     files:
       - golden-signals-dashboard.json
       - logs-dashboard.json
-generatorOptions:
-  disableNameSuffixHash: true

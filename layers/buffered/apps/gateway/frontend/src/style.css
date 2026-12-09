@@ -91,3 +91,23 @@
 .calendar-footer{display:flex;justify-content:space-between;gap:10px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
 .calendar-footer button{padding:0 13px;font-size:11px;font-weight:650}
 @media(max-width:570px){.appointment-date-picker{width:100%;max-width:none}.calendar-popover{padding:12px}.calendar-days{gap:2px}}
+
+/* Keep Vaadin controls aligned with the clinic palette, including their shadow DOM. */
+:root {
+  --lumo-primary-color: #174b3c;
+  --lumo-primary-color-50pct: rgb(23 75 60 / 50%);
+  --lumo-primary-color-10pct: rgb(23 75 60 / 10%);
+  --lumo-primary-text-color: #174b3c;
+  --lumo-primary-contrast-color: #fff;
+  --lumo-button-border-radius: 999px;
+}
+
+vaadin-button[theme~="primary"] {
+  --lumo-primary-color: #174b3c;
+  --lumo-primary-color-50pct: rgb(23 75 60 / 50%);
+  --lumo-primary-color-10pct: rgb(23 75 60 / 10%);
+  --lumo-primary-text-color: #174b3c;
+  --lumo-primary-contrast-color: #fff;
+  --lumo-button-border-radius: 999px;
+  border-radius: 999px;
+}

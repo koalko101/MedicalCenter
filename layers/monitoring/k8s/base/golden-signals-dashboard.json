@@ -18,5 +18,5 @@
   "time": {"from": "now-6h", "to": "now"},
   "title": "Medical center service health",
   "uid": "medical-center-health",
-  "version": 2
+  "version": 100
 }
