@@ -44,6 +44,8 @@ spec:
                   key: admin-password
             - name: GF_USERS_ALLOW_SIGN_UP
               value: "false"
+            - name: GF_USERS_HOME_PAGE
+              value: /d/medical-center-health/medical-center-service-health
             - name: GF_INSTALL_PLUGINS
               value: victoriametrics-logs-datasource
           readinessProbe:
@@ -76,6 +78,10 @@ spec:
             - name: dashboards
               mountPath: /etc/grafana/provisioning/dashboards/medical-center-health.json
               subPath: golden-signals-dashboard.json
+              readOnly: true
+            - name: dashboards
+              mountPath: /etc/grafana/provisioning/dashboards/medical-center-logs.json
+              subPath: logs-dashboard.json
               readOnly: true
             - name: tmp
               mountPath: /tmp

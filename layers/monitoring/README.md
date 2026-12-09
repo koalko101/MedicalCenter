@@ -15,6 +15,14 @@ The Minikube overlay reads `GRAFANA_ADMIN_PASSWORD` from the repository `.env`
 and removes its temporary Secret source file after applying it. Grafana's local
 login is `admin` plus that value.
 
+Grafana opens the provisioned **Medical center service health** dashboard by
+default. It contains RED traffic, 5xx error ratio and p95 latency, plus CPU,
+JVM memory, unavailable deployments, restarts and backup age. The separate
+**Medical center logs** dashboard queries VictoriaLogs through the
+`victoriametrics-logs-datasource` plugin. The plugin and both dashboards are
+provisioned from `k8s/base`; Vector reads Kubernetes pod logs and ships them to
+VictoriaLogs using its Loki-compatible ingestion API.
+
 The stateless gateway, Doctor Registry API, and Storage API use KEDA CPU scaling. KEDA
 2.21.1 needs Kubernetes Metrics Server and is installed before app overlays with
 `bash layers/monitoring/k8s/install-keda.sh`. Each target scales between one and

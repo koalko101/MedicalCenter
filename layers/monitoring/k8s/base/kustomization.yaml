@@ -28,5 +28,6 @@ configMapGenerator:
   - name: grafana-golden-signals
     files:
       - golden-signals-dashboard.json
+      - logs-dashboard.json
 generatorOptions:
   disableNameSuffixHash: true

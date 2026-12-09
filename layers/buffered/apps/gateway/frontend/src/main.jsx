@@ -1,7 +1,6 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { Button } from '@vaadin/react-components/Button.js';
-import { DatePicker } from '@vaadin/react-components/DatePicker.js';
 import Keycloak from 'keycloak-js';
 import './style.css';
 
@@ -30,6 +29,57 @@ function localDate(value) {
   }).formatToParts(date);
   const valueOf = type => parts.find(part => part.type === type).value;
   return `${valueOf('year')}-${valueOf('month')}-${valueOf('day')}`;
+}
+
+const calendarMonths = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+const calendarWeekdays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+
+function DatePickerCalendar({ value, min, max, onChange }) {
+  const [open, setOpen] = React.useState(false);
+  const [visibleMonth, setVisibleMonth] = React.useState(value.slice(0, 7));
+  const [year, month] = visibleMonth.split('-').map(Number);
+  const monthStart = new Date(Date.UTC(year, month - 1, 1));
+  const offset = (monthStart.getUTCDay() + 6) % 7;
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const cells = Array.from({ length: Math.ceil((offset + daysInMonth) / 7) * 7 }, (_, index) => {
+    const day = index - offset + 1;
+    if (day < 1 || day > daysInMonth) return null;
+    return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  });
+  const minMonth = min.slice(0, 7);
+  const maxMonth = max.slice(0, 7);
+  const previousMonth = new Date(Date.UTC(year, month - 2, 1)).toISOString().slice(0, 7);
+  const nextMonth = new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 7);
+  const prettyDate = value
+    ? new Intl.DateTimeFormat('ru-RU', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(`${value}T12:00:00Z`))
+    : 'Выберите дату';
+
+  function choose(date) {
+    onChange(date);
+    setOpen(false);
+  }
+
+  return <div className="appointment-date-picker">
+    <span className="date-picker-label">Дата приёма</span>
+    <button className="date-picker-trigger" type="button" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(value => !value)}>
+      <span>{prettyDate}</span><svg className="date-picker-trigger-icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M7.5 3.5v3M16.5 3.5v3M4 9.5h16"/></svg>
+    </button>
+    {open && <div className="calendar-popover" role="dialog" aria-label="Выбор даты приёма">
+      <div className="calendar-header">
+        <button type="button" aria-label="Предыдущий месяц" disabled={previousMonth < minMonth} onClick={() => setVisibleMonth(previousMonth)}>‹</button>
+        <strong>{calendarMonths[month - 1]} {year}</strong>
+        <button type="button" aria-label="Следующий месяц" disabled={nextMonth > maxMonth} onClick={() => setVisibleMonth(nextMonth)}>›</button>
+      </div>
+      <div className="calendar-weekdays">{calendarWeekdays.map(day => <span key={day}>{day}</span>)}</div>
+      <div className="calendar-days">{cells.map((date, index) => date
+        ? <button key={date} type="button" className={date === value ? 'selected' : ''} disabled={date < min || date > max} onClick={() => choose(date)}>{Number(date.slice(-2))}</button>
+        : <span key={`empty-${index}`} aria-hidden="true" />)}</div>
+      <div className="calendar-footer">
+        <button type="button" disabled={localDate(Date.now()) < min || localDate(Date.now()) > max} onClick={() => choose(localDate(Date.now()))}>Сегодня</button>
+        <button type="button" onClick={() => setOpen(false)}>Закрыть</button>
+      </div>
+    </div>}
+  </div>;
 }
 
 function App() {
@@ -200,9 +250,7 @@ function App() {
             </select> : <p className="empty">Сейчас нет специалистов с доступной записью.</p>}
 
             <div className="step-heading second"><span>2</span><div><h3>Укажите день</h3><p>Приём ведётся по будням, с 9:00 до 17:00</p></div></div>
-            <DatePicker label="Дата приёма" value={selectedDate} min={earliest} max={latest}
-              i18n={{ monthNames: ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'], weekdays: ['Воскресенье','Понедельник','Вторник','Среда','Четверг','Пятница','Суббота'], weekdaysShort: ['Вс','Пн','Вт','Ср','Чт','Пт','Сб'], firstWeekday: 1, today: 'Сегодня', cancel: 'Отмена', formatDate: ({ year, month, day }) => `${day}.${month + 1}.${year}`, parseDate: text => { const [day, month, year] = text.split('.').map(Number); return { day, month: month - 1, year }; } }}
-              onValueChanged={({ detail }) => setSelectedDate(detail.value)} />
+            <DatePickerCalendar value={selectedDate} min={earliest} max={latest} onChange={setSelectedDate} />
 
             <div className="step-heading second"><span>3</span><div><h3>Подберите время</h3><p>{selectedDate ? `Свободные часы на ${dateLabel.format(new Date(`${selectedDate}T12:00:00`))}` : 'Сначала выберите дату'}</p></div></div>
             {slots.length ? <div className="slot-grid">{slots.map(slot => <Button key={slot} theme={selectedSlot === slot ? 'primary pill' : 'tertiary pill'} onClick={() => setSelectedSlot(slot)}>{new Intl.DateTimeFormat('ru-RU', { timeZone: zone, hour: '2-digit', minute: '2-digit' }).format(new Date(slot))}</Button>)}</div>

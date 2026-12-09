@@ -13,3 +13,5 @@ datasources:
     access: proxy
     url: http://victoria-logs:9428
     editable: false
+    jsonData:
+      maxLines: 1000

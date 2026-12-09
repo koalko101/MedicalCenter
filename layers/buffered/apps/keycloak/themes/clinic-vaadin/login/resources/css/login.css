@@ -36,9 +36,58 @@ body.login-pf {
 }
 
 .pf-v5-c-login__container {
-  display: block;
-  width: min(100%, 440px);
-  max-width: 440px;
+  display: grid;
+  width: auto;
+  max-width: none;
+  grid-template-columns: minmax(0, 440px);
+  grid-template-areas:
+    "header"
+    "main";
+  justify-content: center;
+  gap: 18px;
+  padding: 0 16px;
+}
+
+.pf-v5-c-login__header {
+  grid-area: header;
+  justify-self: center;
+  padding: 0;
+}
+
+.pf-v5-c-login__main {
+  grid-area: main;
+  width: 100%;
+}
+
+#kc-header-wrapper {
+  display: flex !important;
+  width: auto !important;
+  height: auto !important;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: var(--clinic-ink) !important;
+  font-size: 16px !important;
+  font-weight: 750;
+  letter-spacing: -.4px !important;
+  line-height: 1.2 !important;
+  text-align: left !important;
+  text-transform: none !important;
+}
+
+#kc-header-wrapper::before {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  place-items: center;
+  border-radius: 14px;
+  background: var(--clinic-green);
+  color: #fff;
+  content: "+";
+  font-size: 31px;
+  font-weight: 300;
+  line-height: 1;
 }
 
 .pf-v5-c-login__main,
@@ -53,6 +102,7 @@ body.login-pf {
 
 .pf-v5-c-login__main-header {
   margin: 0 0 20px;
+  border: 0;
 }
 
 .pf-v5-c-login__main-body {
@@ -68,42 +118,19 @@ body.login-pf {
   text-align: center;
 }
 
-.clinic-brand {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
+#kc-form-wrapper {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+#kc-page-title {
+  margin: 0;
   color: var(--clinic-ink);
-}
-
-.clinic-brand__mark {
-  display: grid;
-  width: 42px;
-  height: 42px;
-  place-items: center;
-  border-radius: 15px;
-  background: var(--clinic-green);
-  color: #fff;
-  font-size: 32px;
-  font-weight: 300;
-  line-height: 1;
-}
-
-.clinic-brand__text strong,
-.clinic-brand__text small {
-  display: block;
-}
-
-.clinic-brand__text strong {
-  font-size: 16px;
-  letter-spacing: -.4px;
-}
-
-.clinic-brand__text small {
-  margin-top: 4px;
-  color: var(--clinic-muted);
-  font-size: 8px;
-  letter-spacing: 1.5px;
+  font-size: 25px;
+  font-weight: 650;
+  letter-spacing: -.8px;
+  line-height: 1.2;
 }
 
 .clinic-login-title {
@@ -116,7 +143,7 @@ body.login-pf {
 }
 
 .clinic-login-intro {
-  margin: 8px 0 24px;
+  margin: 0 0 24px;
   color: var(--clinic-muted);
   font-size: 13px;
   line-height: 1.6;
@@ -242,7 +269,8 @@ body.login-pf {
   }
 
   .pf-v5-c-login__container {
-    width: 100%;
+    grid-template-columns: minmax(0, 440px);
+    padding: 0;
   }
 
   .pf-v5-c-login__main-body {
@@ -251,6 +279,10 @@ body.login-pf {
   }
 
   .clinic-login-title {
+    font-size: 23px;
+  }
+
+  #kc-page-title {
     font-size: 23px;
   }
 }

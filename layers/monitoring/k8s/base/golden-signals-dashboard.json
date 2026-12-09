@@ -3,18 +3,20 @@
   "editable": false,
   "graphTooltip": 1,
   "panels": [
-    {"datasource":{"type":"prometheus","uid":"victoriametrics"},"fieldConfig":{"defaults":{"unit":"reqps"},"overrides":[]},"gridPos":{"h":8,"w":12,"x":0,"y":0},"id":1,"targets":[{"expr":"service:request_rate:sum","legendFormat":"requests/sec","refId":"A"}],"title":"Traffic","type":"timeseries"},
-    {"datasource":{"type":"prometheus","uid":"victoriametrics"},"fieldConfig":{"defaults":{"unit":"percentunit","min":0,"max":1},"overrides":[]},"gridPos":{"h":8,"w":12,"x":12,"y":0},"id":2,"targets":[{"expr":"service:availability:ratio","legendFormat":"availability","refId":"A"}],"title":"Availability SLI (objective 99.9%)","type":"timeseries"},
-    {"datasource":{"type":"prometheus","uid":"victoriametrics"},"fieldConfig":{"defaults":{"unit":"s"},"overrides":[]},"gridPos":{"h":8,"w":12,"x":0,"y":8},"id":3,"targets":[{"expr":"service:latency_p95:seconds","legendFormat":"p95","refId":"A"}],"title":"Latency p95 (objective < 500 ms)","type":"timeseries"},
-    {"datasource":{"type":"prometheus","uid":"victoriametrics"},"fieldConfig":{"defaults":{"unit":"short"},"overrides":[]},"gridPos":{"h":8,"w":12,"x":12,"y":8},"id":4,"targets":[{"expr":"backup_last_success_timestamp_seconds{job=\"medical-backup\"}","legendFormat":"last successful backup (Unix time)","refId":"A"}],"title":"Backup freshness (target RPO 15 min)","type":"timeseries"},
-    {"datasource":{"type":"prometheus","uid":"victoriametrics"},"fieldConfig":{"defaults":{"unit":"percentunit"},"overrides":[]},"gridPos":{"h":8,"w":12,"x":0,"y":16},"id":5,"targets":[{"expr":"process_cpu_usage","legendFormat":"{{application}} CPU","refId":"A"}],"title":"CPU saturation","type":"timeseries"},
-    {"datasource":{"type":"prometheus","uid":"victoriametrics"},"fieldConfig":{"defaults":{"unit":"bytes"},"overrides":[]},"gridPos":{"h":8,"w":12,"x":12,"y":16},"id":6,"targets":[{"expr":"jvm_memory_used_bytes{area=\"heap\"}","legendFormat":"{{application}} heap used","refId":"A"}],"title":"JVM heap saturation","type":"timeseries"}
+    {"datasource":{"type":"prometheus","uid":"victoriametrics"},"fieldConfig":{"defaults":{"unit":"reqps"},"overrides":[]},"gridPos":{"h":8,"w":12,"x":0,"y":0},"id":1,"targets":[{"expr":"service:request_rate:sum","legendFormat":"requests/sec","refId":"A"}],"title":"RED · Rate","type":"timeseries"},
+    {"datasource":{"type":"prometheus","uid":"victoriametrics"},"fieldConfig":{"defaults":{"unit":"percentunit","min":0,"max":1,"thresholds":{"mode":"absolute","steps":[{"color":"green","value":null},{"color":"red","value":0.01}]}},"overrides":[]},"gridPos":{"h":8,"w":12,"x":12,"y":0},"id":2,"targets":[{"expr":"service:error_ratio:ratio","legendFormat":"HTTP 5xx ratio","refId":"A"}],"title":"RED · Errors (5xx ratio)","type":"timeseries"},
+    {"datasource":{"type":"prometheus","uid":"victoriametrics"},"fieldConfig":{"defaults":{"unit":"s","thresholds":{"mode":"absolute","steps":[{"color":"green","value":null},{"color":"red","value":0.5}]}},"overrides":[]},"gridPos":{"h":8,"w":12,"x":0,"y":8},"id":3,"targets":[{"expr":"service:latency_p95:seconds","legendFormat":"p95","refId":"A"}],"title":"RED · Duration (p95; SLO 500 ms)","type":"timeseries"},
+    {"datasource":{"type":"prometheus","uid":"victoriametrics"},"fieldConfig":{"defaults":{"unit":"percentunit","min":0},"overrides":[]},"gridPos":{"h":8,"w":12,"x":12,"y":8},"id":4,"targets":[{"expr":"process_cpu_usage","legendFormat":"{{application}} CPU","refId":"A"}],"title":"Golden signal · CPU saturation","type":"timeseries"},
+    {"datasource":{"type":"prometheus","uid":"victoriametrics"},"fieldConfig":{"defaults":{"unit":"bytes"},"overrides":[]},"gridPos":{"h":8,"w":12,"x":0,"y":16},"id":5,"targets":[{"expr":"jvm_memory_used_bytes{area=\"heap\"}","legendFormat":"{{application}} heap used","refId":"A"}],"title":"Golden signal · JVM memory","type":"timeseries"},
+    {"datasource":{"type":"prometheus","uid":"victoriametrics"},"fieldConfig":{"defaults":{"unit":"short"},"overrides":[]},"gridPos":{"h":8,"w":12,"x":12,"y":16},"id":6,"targets":[{"expr":"sum(kube_deployment_status_replicas_unavailable{namespace=\"med-center\"})","legendFormat":"unavailable replicas","refId":"A"}],"title":"Golden signal · Unavailable deployments","type":"timeseries"},
+    {"datasource":{"type":"prometheus","uid":"victoriametrics"},"fieldConfig":{"defaults":{"unit":"short"},"overrides":[]},"gridPos":{"h":8,"w":12,"x":0,"y":24},"id":7,"targets":[{"expr":"sum(increase(kube_pod_container_status_restarts_total{namespace=\"med-center\"}[15m]))","legendFormat":"container restarts","refId":"A"}],"title":"Pod restarts (last 15 min)","type":"timeseries"},
+    {"datasource":{"type":"prometheus","uid":"victoriametrics"},"fieldConfig":{"defaults":{"unit":"s"},"overrides":[]},"gridPos":{"h":8,"w":12,"x":12,"y":24},"id":8,"targets":[{"expr":"time() - max(backup_last_success_timestamp_seconds{job=\"medical-backup\"})","legendFormat":"seconds since successful backup","refId":"A"}],"title":"Backup age (target RPO 15 min)","type":"timeseries"}
   ],
   "refresh": "30s",
   "schemaVersion": 39,
-  "tags": ["sli", "slo", "golden-signals", "backup"],
+  "tags": ["golden-signals", "red", "slo", "backup"],
   "time": {"from": "now-6h", "to": "now"},
   "title": "Medical center service health",
   "uid": "medical-center-health",
-  "version": 1
+  "version": 2
 }

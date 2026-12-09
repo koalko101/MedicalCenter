@@ -1,18 +1,14 @@
 <#import "template.ftl" as layout>
 <@layout.registrationLayout displayMessage=!messagesPerField.existsError('username','password'); section>
   <#if section = "header">
-    <div class="clinic-brand">
-      <span class="clinic-brand__mark" aria-hidden="true">+</span>
-      <span class="clinic-brand__text"><strong>Medical Center</strong><small>МЕДИЦИНСКИЙ ЦЕНТР</small></span>
-    </div>
+    Вход в личный кабинет
   <#elseif section = "form">
     <div id="kc-form-wrapper">
       <form id="kc-form-login" action="${url.loginAction}" method="post">
-        <h1 class="clinic-login-title">${msg("loginAccountTitle")}</h1>
         <p class="clinic-login-intro">Войдите, чтобы продолжить и управлять записями.</p>
         <#if !(usernameHidden??)>
           <div class="pf-c-form__group">
-            <label for="username">${msg("usernameOrEmail")}</label>
+            <label for="username">Электронная почта</label>
             <input id="username" name="username" type="text" value="${(login.username!'')}"
                    autocomplete="username" autofocus aria-invalid="${messagesPerField.existsError('username','password')?c}" />
             <#if messagesPerField.existsError('username','password')>
@@ -21,7 +17,7 @@
           </div>
         </#if>
         <div class="pf-c-form__group">
-          <label for="password">${msg("password")}</label>
+          <label for="password">Пароль</label>
           <input id="password" name="password" type="password" autocomplete="current-password"
                  aria-invalid="${messagesPerField.existsError('username','password')?c}" />
         </div>
@@ -31,17 +27,17 @@
           </div>
         </#if>
         <div class="pf-c-form__group">
-          <input id="kc-login" name="login" type="submit" value="${msg("doLogIn")}" />
+          <input id="kc-login" name="login" type="submit" value="Войти" />
         </div>
         <#if realm.resetPasswordAllowed>
-          <div><a href="${url.loginResetCredentialsUrl}">${msg("doForgotPassword")}</a></div>
+          <div><a href="${url.loginResetCredentialsUrl}">Забыли пароль?</a></div>
         </#if>
       </form>
     </div>
   <#elseif section = "info">
     <#if realm.registrationAllowed && !(registrationDisabled??)>
       <div id="kc-registration-container">
-        <span>${msg("noAccount")} <a href="${url.registrationUrl}">${msg("doRegister")}</a></span>
+        <span>Ещё нет аккаунта? <a href="${url.registrationUrl}">Зарегистрироваться</a></span>
       </div>
     </#if>
   </#if>
