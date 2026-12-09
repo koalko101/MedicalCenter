@@ -43,6 +43,34 @@ public class DoctorRepository {
         return statement.map((row, metadata) -> map(row)).one();
     }
 
+    public Mono<Long> saveDemoIfAbsent(DoctorEntity doctor) {
+        DatabaseClient.GenericExecuteSpec statement = database.sql("INSERT INTO doctors "
+                        + "(keycloak_subject, username, email, first_name, last_name, middle_name, phone, specialization, license_number, biography, photo_url, public_email, public_phone, office_address, experience_years, services_json, credentials_json, is_published) "
+                        + "VALUES (:subject, :username, :email, :firstName, :lastName, :middleName, :phone, :specialization, :license, :biography, :photoUrl, :publicEmail, :publicPhone, :officeAddress, :experienceYears, :servicesJson, :credentialsJson, :published) "
+                        + "ON CONFLICT (username) DO NOTHING")
+                .bind("subject", doctor.keycloakSubject())
+                .bind("username", doctor.username())
+                .bind("email", doctor.email())
+                .bind("firstName", doctor.firstName())
+                .bind("lastName", doctor.lastName())
+                .bind("phone", doctor.phone())
+                .bind("specialization", doctor.specialization())
+                .bind("license", doctor.licenseNumber())
+                .bind("biography", doctor.biography())
+                .bind("photoUrl", doctor.photoUrl())
+                .bind("publicEmail", doctor.publicEmail())
+                .bind("publicPhone", doctor.publicPhone())
+                .bind("officeAddress", doctor.officeAddress())
+                .bind("experienceYears", doctor.experienceYears())
+                .bind("servicesJson", doctor.servicesJson())
+                .bind("credentialsJson", doctor.credentialsJson())
+                .bind("published", doctor.published());
+        statement = doctor.middleName() == null
+                ? statement.bindNull("middleName", String.class)
+                : statement.bind("middleName", doctor.middleName());
+        return statement.fetch().rowsUpdated();
+    }
+
     public Flux<PublicDoctorData> findPublishedProfiles() {
         return database.sql("SELECT id, first_name, last_name, specialization, biography, photo_url, public_email, public_phone, office_address, experience_years, services_json, credentials_json "
                         + "FROM doctors WHERE is_published = TRUE ORDER BY last_name, first_name, id")

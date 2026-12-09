@@ -20,6 +20,8 @@ done
 [[ "$ACME_EMAIL" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$ ]] || { echo 'ACME_EMAIL is not a valid email address.' >&2; exit 1; }
 [[ "$ACME_SERVER" == https://acme-staging-v02.api.letsencrypt.org/directory || "$ACME_SERVER" == https://acme-v02.api.letsencrypt.org/directory ]] || { echo 'ACME_SERVER must be the Let’s Encrypt staging or production directory.' >&2; exit 1; }
 [[ "${VITE_KEYCLOAK_URL:-}" == "https://auth.${DOMAIN}" ]] || { echo 'VITE_KEYCLOAK_URL must be https://auth.${DOMAIN}.' >&2; exit 1; }
+DOCTOR_CATALOG_SEED_ENABLED="${DOCTOR_CATALOG_SEED_ENABLED:-false}"
+[[ "$DOCTOR_CATALOG_SEED_ENABLED" == true || "$DOCTOR_CATALOG_SEED_ENABLED" == false ]] || { echo 'DOCTOR_CATALOG_SEED_ENABLED must be true or false.' >&2; exit 1; }
 [[ "${BACKUP_AGE_RECIPIENT:-}" == age1* ]] || { echo 'Set BACKUP_AGE_RECIPIENT to an age public recipient generated offline.' >&2; exit 1; }
 
 total_memory_mib=$(awk '/MemTotal:/ {print int($2/1024)}' /proc/meminfo)
@@ -46,8 +48,8 @@ bash deploy/vps/bootstrap-secrets.sh "$envfile"
 rendered="$root/deploy/vps/.rendered.yaml"
 trap 'rm -f -- "$rendered"' EXIT
 kubectl kustomize --load-restrictor LoadRestrictionsNone deploy/k8s/overlays/vps-minikube > "$rendered"
-sed -i "s|__DOMAIN__|${DOMAIN}|g; s|__ACME_EMAIL__|${ACME_EMAIL}|g; s|__ACME_SERVER__|${ACME_SERVER}|g" "$rendered"
-if grep -Eq '__DOMAIN__|__ACME_EMAIL__|__ACME_SERVER__|example\.org' "$rendered"; then echo 'Unresolved placeholder remains in rendered manifests.' >&2; exit 1; fi
+sed -i "s|__DOMAIN__|${DOMAIN}|g; s|__ACME_EMAIL__|${ACME_EMAIL}|g; s|__ACME_SERVER__|${ACME_SERVER}|g; s|__DOCTOR_CATALOG_SEED_ENABLED__|${DOCTOR_CATALOG_SEED_ENABLED}|g" "$rendered"
+if grep -Eq '__DOMAIN__|__ACME_EMAIL__|__ACME_SERVER__|__DOCTOR_CATALOG_SEED_ENABLED__|example\.org' "$rendered"; then echo 'Unresolved placeholder remains in rendered manifests.' >&2; exit 1; fi
 kubectl apply --dry-run=client -f "$rendered" >/dev/null
 kubectl apply -f "$rendered"
 for ns in med-center backup monitoring; do

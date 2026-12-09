@@ -10,6 +10,11 @@ if [[ ! -f "$repo_root/.env" ]]; then
   exit 1
 fi
 load_project_env "$repo_root"
+demo_seed_enabled="${DOCTOR_CATALOG_SEED_ENABLED:-false}"
+[[ "$demo_seed_enabled" == true || "$demo_seed_enabled" == false ]] || {
+  printf 'DOCTOR_CATALOG_SEED_ENABLED must be true or false.\n' >&2
+  exit 1
+}
 
 for command in docker minikube kubectl openssl age-keygen jq curl; do
   command -v "$command" >/dev/null 2>&1 || {
@@ -46,6 +51,7 @@ done
 bash layers/monitoring/k8s/install-keda.sh
 bash layers/buffered/k8s/overlays/minikube/deploy.sh
 bash layers/medical/k8s/overlays/minikube/deploy.sh
+kubectl set env deployment/doctor-registry-api -n med-center APP_DEMO_DATA_ENABLED="$demo_seed_enabled"
 bash layers/storage/k8s/overlays/minikube/deploy.sh
 bash layers/monitoring/k8s/overlays/minikube/deploy.sh
 bash layers/backup/k8s/overlays/minikube/deploy.sh

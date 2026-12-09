@@ -57,6 +57,14 @@ The response includes `keycloakSubject`, which is used when assigning cards.
 The temporary password is not returned by the API; deliver the one supplied in
 the request to the doctor securely.
 
+For a disposable demo only, set `DOCTOR_CATALOG_SEED_ENABLED=true` in `.env`.
+The API inserts three synthetic, visibly labelled doctor profiles and sample
+services after Flyway has prepared the database. The inserts are idempotent and
+never overwrite an existing profile. Leave the flag `false` for a real clinic;
+seeded records remain in the database if the flag is later disabled, so remove
+the demo rows through an approved database maintenance procedure before using
+that database for real profiles.
+
 ## Trusted Doctor Desktop
 
 `apps/trusted-app` is a local JavaFX application for Windows, Linux and macOS.

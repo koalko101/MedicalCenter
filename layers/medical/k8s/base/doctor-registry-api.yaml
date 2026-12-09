@@ -64,6 +64,8 @@ spec:
                   optional: true
             - name: APP_SECURITY_CSRF_ENABLED
               value: "false"
+            - name: APP_DEMO_DATA_ENABLED
+              value: "false"
           startupProbe:
             httpGet:
               path: /actuator/health/readiness

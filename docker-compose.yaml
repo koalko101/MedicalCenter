@@ -161,6 +161,7 @@ services:
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/clinic/protocol/openid-connect/certs
       DOCTOR_REGISTRY_CLIENT_SECRET: ${DOCTOR_REGISTRY_CLIENT_SECRET:-}
       APP_SECURITY_CSRF_ENABLED: ${APP_SECURITY_CSRF_ENABLED:-false}
+      APP_DEMO_DATA_ENABLED: ${DOCTOR_CATALOG_SEED_ENABLED:-false}
     ports:
       - "127.0.0.1:8083:8080"
       - "127.0.0.1:8085:8081"
