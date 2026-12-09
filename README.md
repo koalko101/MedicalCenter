@@ -69,20 +69,23 @@ Kubernetes Secrets не нужно. Значения из `.env` применя�
 удаляться после старта приложения. Повторное развёртывание использует уже созданные
 значения, чтобы не рассинхронизировать пароли и persistent volumes.
 
-Для запуска приложения врача откройте терминал с port-forward:
+Для запуска приложения врача перенаправьте локальные порты к API хранилища и Keycloak. Откройте два терминала и оставьте обе команды запущенными:
 
 ```bash
-kubectl port-forward -n med-center svc/sensitive-data-repository 8084:8080
+minikube -p med-center-vps kubectl -- port-forward -n med-center svc/sensitive-data-repository 8084:8080
 ```
-
-Во втором терминале:
 
 ```bash
-export MED_CENTER_API_URL=http://localhost:8084
-export MED_CENTER_OIDC_ISSUER="http://$(minikube ip):30081/realms/clinic"
-export MED_CENTER_OIDC_CLIENT_ID=doctor-desktop
-mvn -pl layers/medical/apps/trusted-app -am javafx:run
+minikube -p med-center-vps kubectl -- port-forward -n med-center svc/keycloak 8080:8080
 ```
+
+Во втором окне приложения:
+
+```bash
+mvn -f layers/medical/apps/trusted-app/pom.xml javafx:run
+```
+
+Для выпуска приложения врача под Windows, macOS и Linux с доменом клиники откройте GitHub Actions → **Doctor Desktop Packages** и запустите workflow, указав домен один раз.
 
 ## Учётные записи и рабочий процесс
 

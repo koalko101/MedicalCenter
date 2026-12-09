@@ -22,16 +22,15 @@ import com.sun.net.httpserver.HttpServer;
 import tools.jackson.databind.json.JsonMapper;
 
 final class OidcLogin {
+    static final String CLIENT_ID = "doctor-desktop";
     private static final int CALLBACK_PORT = 18473;
     private static final String CALLBACK_PATH = "/callback";
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
     private final JsonMapper json = JsonMapper.builder().build();
     private final String issuer;
-    private final String clientId;
 
-    OidcLogin(String issuer, String clientId) {
+    OidcLogin(String issuer) {
         this.issuer = issuer.replaceAll("/$", "");
-        this.clientId = clientId;
     }
 
     CompletableFuture<String> signIn() {
@@ -78,7 +77,7 @@ final class OidcLogin {
             });
             callback.start();
             URI auth = URI.create(issuer + "/protocol/openid-connect/auth?response_type=code"
-                    + "&client_id=" + enc(clientId)
+                    + "&client_id=" + enc(CLIENT_ID)
                     + "&redirect_uri=" + enc(redirect.toString())
                     + "&scope=" + enc("openid profile")
                     + "&state=" + enc(state)
@@ -97,7 +96,7 @@ final class OidcLogin {
         try {
             String code = authorizationCodes.poll(3, TimeUnit.MINUTES);
             if (code == null || code.isBlank()) throw new IOException("No valid authorization response received");
-            String form = "grant_type=authorization_code&client_id=" + enc(clientId)
+            String form = "grant_type=authorization_code&client_id=" + enc(CLIENT_ID)
                     + "&code=" + enc(code) + "&redirect_uri=" + enc(redirect.toString())
                     + "&code_verifier=" + enc(verifier);
             HttpRequest request = HttpRequest.newBuilder(URI.create(issuer + "/protocol/openid-connect/token"))

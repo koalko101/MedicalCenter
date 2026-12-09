@@ -51,11 +51,11 @@ import tools.jackson.databind.node.ArrayNode;
 public final class TrustedApp extends Application {
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd MMM yyyy В· HH:mm")
             .withZone(ZoneId.systemDefault());
+    private static final DesktopConfig CONFIG = DesktopConfig.load();
     private final JsonMapper json = JsonMapper.builder().build();
     private final ExecutorService io = Executors.newVirtualThreadPerTaskExecutor();
-    private final ClinicApiClient api = new ClinicApiClient(env("MED_CENTER_API_URL", "http://localhost:8084"));
-    private final OidcLogin oidc = new OidcLogin(env("MED_CENTER_OIDC_ISSUER", "http://localhost:8080/realms/clinic"),
-            env("MED_CENTER_OIDC_CLIENT_ID", "doctor-desktop"));
+    private final ClinicApiClient api = new ClinicApiClient(CONFIG.apiBaseUrl());
+    private final OidcLogin oidc = new OidcLogin(CONFIG.oidcIssuer());
     private final ListView<JsonNode> cards = new ListView<>();
     private final VBox recordContent = new VBox(14);
     private final Map<String, TextField> editFields = new LinkedHashMap<>();
@@ -744,8 +744,6 @@ public final class TrustedApp extends Application {
         while (cause.getCause() != null) cause = cause.getCause();
         return cause.getMessage() == null ? cause.getClass().getSimpleName() : cause.getMessage();
     }
-    private static String env(String name, String fallback) { String value = System.getenv(name); return value == null || value.isBlank() ? fallback : value; }
-
     @Override
     public void stop() {
         api.clearAccessToken();
