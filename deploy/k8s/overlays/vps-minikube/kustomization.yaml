@@ -11,8 +11,12 @@ resources:
   - envoy-proxy.yaml
   - public-gateway.yaml
   - public-routes.yaml
+  - monitoring-route.yaml
+  - monitoring-reference-grant.yaml
   - cluster-issuer.yaml
 patches:
+  - path: monitoring-patch.yaml
+    target: {kind: Deployment, name: grafana, namespace: monitoring}
   - path: gateway-patch.yaml
     target: {kind: Deployment, name: gateway}
   - path: doctor-registry-patch.yaml

@@ -6,7 +6,10 @@ collecting Kubernetes pod logs, VictoriaLogs storing them, and Grafana with both
 data sources provisioned.
 
 All monitoring Services are `ClusterIP`; there is no Ingress, NodePort, or
-LoadBalancer. A cluster operator can open the admin panel locally with
+LoadBalancer. In the VPS overlay, only Grafana is exposed through the public
+Gateway at `https://monitor.<domain>` and requires its configured admin login.
+VictoriaMetrics and VictoriaLogs stay private and are queried through Grafana.
+A cluster operator can still open Grafana locally with
 `kubectl port-forward -n monitoring svc/grafana 3000:3000`.
 The Minikube overlay reads `GRAFANA_ADMIN_PASSWORD` from the repository `.env`
 and removes its temporary Secret source file after applying it. Grafana's local

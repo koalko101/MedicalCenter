@@ -41,3 +41,9 @@ spec:
       hostname: auth.__DOMAIN__
       allowedRoutes: {namespaces: {from: Same}}
       tls: {mode: Terminate, certificateRefs: [{name: med-center-public-tls}]}
+    - name: monitoring-https
+      protocol: HTTPS
+      port: 443
+      hostname: monitor.__DOMAIN__
+      allowedRoutes: {namespaces: {from: Same}}
+      tls: {mode: Terminate, certificateRefs: [{name: med-center-public-tls}]}
