@@ -37,9 +37,9 @@ body.login-pf {
 
 .pf-v5-c-login__container {
   display: grid;
-  width: min(100%, 560px);
-  max-width: 560px;
-  grid-template-columns: minmax(0, 560px);
+  width: min(100%, 560px) !important;
+  max-width: 560px !important;
+  grid-template-columns: minmax(0, 560px) !important;
   grid-template-areas:
     "header"
     "main";
@@ -56,8 +56,9 @@ body.login-pf {
 
 .pf-v5-c-login__main {
   grid-area: main;
-  width: 100%;
-  max-width: none;
+  width: 100% !important;
+  max-width: none !important;
+  min-width: 0;
 }
 
 #kc-header-wrapper {
@@ -107,6 +108,10 @@ body.login-pf {
 }
 
 .pf-v5-c-login__main-body {
+  box-sizing: border-box;
+  width: 100% !important;
+  max-width: none !important;
+  min-width: 0;
   padding: 38px 42px;
   border: 1px solid #e8ede9;
   border-radius: 24px;
@@ -152,11 +157,14 @@ body.login-pf {
 }
 
 #kc-form-login .pf-c-form__group,
-#kc-form-login .pf-v5-c-form__group {
+#kc-form-login .pf-v5-c-form__group,
+#kc-register-form .pf-c-form__group,
+#kc-register-form .pf-v5-c-form__group {
   margin: 0 0 18px;
 }
 
-#kc-form-login label {
+#kc-form-login label,
+#kc-register-form label {
   display: block;
   margin-bottom: 8px;
   color: var(--clinic-ink);
@@ -165,8 +173,11 @@ body.login-pf {
 }
 
 #kc-form-login input[type="text"],
+#kc-register-form input[type="text"],
 #kc-form-login input[type="password"],
-#kc-form-login input[type="email"] {
+#kc-form-login input[type="email"],
+#kc-register-form input[type="password"],
+#kc-register-form input[type="email"] {
   display: block;
   box-sizing: border-box;
   width: 100%;
@@ -183,7 +194,8 @@ body.login-pf {
   transition: border-color .18s ease, box-shadow .18s ease;
 }
 
-#kc-form-login input:focus {
+#kc-form-login input:focus,
+#kc-register-form input:focus {
   border-color: #80aa94;
   box-shadow: 0 0 0 4px rgb(23 75 60 / 10%);
 }
@@ -206,7 +218,8 @@ body.login-pf {
   font-weight: 400;
 }
 
-#kc-form-login input[type="submit"] {
+#kc-form-login input[type="submit"],
+#kc-register-form input[type="submit"] {
   display: block;
   box-sizing: border-box;
   width: 100%;
@@ -224,7 +237,8 @@ body.login-pf {
   transition: transform .18s ease, background-color .18s ease;
 }
 
-#kc-form-login input[type="submit"]:hover {
+#kc-form-login input[type="submit"]:hover,
+#kc-register-form input[type="submit"]:hover {
   transform: translateY(-1px);
   background: var(--clinic-green-hover);
 }
@@ -246,6 +260,9 @@ body.login-pf {
 }
 
 #kc-registration-container {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--clinic-line);
   color: var(--clinic-muted);
   font-size: 12px;
 }
@@ -271,9 +288,9 @@ body.login-pf {
   }
 
   .pf-v5-c-login__container {
-    width: 100%;
-    max-width: 460px;
-    grid-template-columns: minmax(0, 460px);
+    width: 100% !important;
+    max-width: 460px !important;
+    grid-template-columns: minmax(0, 460px) !important;
     padding: 0;
   }
 
