@@ -11,4 +11,4 @@ spec:
             - {name: KEYCLOAK_JWK_SET_URI, value: http://keycloak.med-center.svc.cluster.local:8080/realms/clinic/protocol/openid-connect/certs}
           resources:
             requests: {cpu: 100m, memory: 192Mi}
-            limits: {cpu: "1", memory: 256Mi}
+            limits: {cpu: "1", memory: 512Mi}
